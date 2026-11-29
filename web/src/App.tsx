@@ -7,8 +7,11 @@ import { Chapter2NoisyProblem } from "./essay/Chapter2NoisyProblem";
 import { Chapter3PhysicsPolice } from "./essay/Chapter3PhysicsPolice";
 import { Chapter4InverseDiscovery } from "./essay/Chapter4InverseDiscovery";
 import { Chapter5Benchmark } from "./essay/Chapter5Benchmark";
+import { ChapterAutodiffLoss } from "./essay/ChapterAutodiffLoss";
+import { ChapterErrorAndLoss } from "./essay/ChapterErrorAndLoss";
+import { ChapterMLP } from "./essay/ChapterMLP";
 
-const TOTAL_CHAPTERS = 5;
+const TOTAL_CHAPTERS = 8;
 
 const NEEDED_EXPERIMENTS = [
   "clean_adam_lbfgs",
@@ -23,7 +26,6 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Preload the 4 experiment bundles once so chapter transitions are instantaneous
   useEffect(() => {
     let cancelled = false;
     loadLabManifest()
@@ -76,6 +78,7 @@ export function App() {
 
   const progressPct = (step / TOTAL_CHAPTERS) * 100;
   const noisyExp = experiments["noisy10_adam_lbfgs"];
+  const cleanExp = experiments["clean_adam_lbfgs"];
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#09090b] text-zinc-100">
@@ -94,7 +97,7 @@ export function App() {
         </div>
 
         {/* Minimal Step Dots */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {Array.from({ length: TOTAL_CHAPTERS }, (_, i) => i + 1).map((n) => (
             <button
               key={n}
@@ -128,30 +131,54 @@ export function App() {
           </div>
         ) : (
           <>
-            {/* Keep Chapter 1 mounted so wall simulation state never resets */}
+            {/* 01: Live Heat Law */}
             <div className={step === 1 ? "block" : "hidden"}>
               <Chapter1HeatLaw isActive={step === 1} />
             </div>
 
+            {/* 02: Noisy Real-World Problem */}
             {noisyExp && (
               <div className={step === 2 ? "block" : "hidden"}>
                 <Chapter2NoisyProblem noisyExperiment={noisyExp} />
               </div>
             )}
 
+            {/* 03: Animated Neural Network & Forward Pass */}
+            <div className={step === 3 ? "block" : "hidden"}>
+              <ChapterMLP isActive={step === 3} />
+            </div>
+
+            {/* 04: Animated AutoDiff -> Composite Loss -> Backprop */}
+            <div className={step === 4 ? "block" : "hidden"}>
+              <ChapterAutodiffLoss />
+            </div>
+
+            {/* 05: Physics Policing Animation (1D curve fitting) */}
             {noisyExp && (
-              <div className={step === 3 ? "block" : "hidden"}>
-                <Chapter3PhysicsPolice noisyExperiment={noisyExp} isActive={step === 3} />
+              <div className={step === 5 ? "block" : "hidden"}>
+                <Chapter3PhysicsPolice noisyExperiment={noisyExp} isActive={step === 5} />
               </div>
             )}
 
+            {/* 06: Inverse Discovery (α & q_w + L-BFGS) */}
             {noisyExp && (
-              <div className={step === 4 ? "block" : "hidden"}>
-                <Chapter4InverseDiscovery experiment={noisyExp} isActive={step === 4} />
+              <div className={step === 6 ? "block" : "hidden"}>
+                <Chapter4InverseDiscovery experiment={noisyExp} isActive={step === 6} />
               </div>
             )}
 
-            <div className={step === 5 ? "block" : "hidden"}>
+            {/* 07: 2D Error Contour & Log10 Loss Curve */}
+            {(cleanExp ?? noisyExp) && (
+              <div className={step === 7 ? "block" : "hidden"}>
+                <ChapterErrorAndLoss
+                  experiment={cleanExp ?? noisyExp}
+                  isActive={step === 7}
+                />
+              </div>
+            )}
+
+            {/* 08: Benchmark Comparison & PyTorch L-BFGS Code */}
+            <div className={step === 8 ? "block" : "hidden"}>
               <Chapter5Benchmark experiments={experiments} />
             </div>
           </>

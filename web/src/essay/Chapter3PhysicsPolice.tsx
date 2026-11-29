@@ -52,7 +52,7 @@ export function Chapter3PhysicsPolice({ noisyExperiment, isActive }: Chapter3Pro
     <div className="flex flex-col">
       <div className="mb-8 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Bölüm 03
+          Bölüm 05
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
           Fizik Polisliği: PINN Nasıl Öğreniyor?

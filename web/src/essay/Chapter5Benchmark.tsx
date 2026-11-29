@@ -1,6 +1,25 @@
 import { useState } from "react";
 import { LoadedExperiment } from "../core/types/experiment";
+import { CodeToggle } from "./CodeToggle";
 import { EssayPlot1D } from "./EssayPlot1D";
+
+const LBFGS_CODE = `# 1) Boyutsuzlaştırma: Tüm parametreler O(1) ölçeğine çekilir
+Fo_init = init_alpha * t_max / (L ** 2)        # ~0.355 (10⁻⁵ yerine!)
+q_hat_init = init_q_w * L / (k * T_ref)        # ~1.406 (10⁴ yerine!)
+self.p_alpha = nn.Parameter(torch.tensor(Fo_init, dtype=torch.float64))
+self.p_qw    = nn.Parameter(torch.tensor(q_hat_init, dtype=torch.float64))
+
+# 2) İki Aşamalı Optimizasyon: Adam (ısınma) -> L-BFGS (hassas kilitlenme)
+lbfgs = torch.optim.LBFGS(
+    params, lr=1.0, max_iter=20, max_eval=30,
+    history_size=50, line_search_fn="strong_wolfe"
+)
+def closure():
+    lbfgs.zero_grad(set_to_none=True)
+    loss, _ = problem.compute_losses()
+    loss.backward()
+    return loss
+lbfgs.step(closure)`;
 
 interface Chapter5Props {
   experiments: Record<string, LoadedExperiment>;
@@ -66,7 +85,7 @@ export function Chapter5Benchmark({ experiments }: Chapter5Props) {
     <div className="flex flex-col">
       <div className="mb-7 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Bölüm 05
+          Bölüm 08
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
           Neden Bu Kadar Hızlı?
@@ -115,6 +134,12 @@ export function Chapter5Benchmark({ experiments }: Chapter5Props) {
       <p className="mt-4 text-sm leading-relaxed text-zinc-400">
         {activeChoice.note}
       </p>
+
+      <CodeToggle
+        title="Fourier Ölçekleme & L-BFGS PyTorch Kodunu Gör"
+        filename="engine/pinn_lab/core/trainer.py"
+        code={LBFGS_CODE}
+      />
     </div>
   );
 }
