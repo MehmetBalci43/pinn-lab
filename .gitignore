@@ -1,0 +1,16 @@
+# Python
+engine/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+
+# Node / Vite
+web/node_modules/
+web/dist/
+*.local
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
