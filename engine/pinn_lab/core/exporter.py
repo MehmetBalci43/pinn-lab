@@ -83,25 +83,29 @@ def update_manifest(
             existing_modules[mod.module_id] = mod
 
     module_id = str(module_meta["module_id"])
-    entries: list[ExperimentManifestEntry] = []
+    # Merge with existing experiments in this module when running a single --presets subset
+    merged_entries: dict[str, ExperimentManifestEntry] = {}
+    if module_id in existing_modules:
+        for old_entry in existing_modules[module_id].experiments:
+            merged_entries[old_entry.experiment_id] = old_entry
+
     for b in bundles:
-        entries.append(
-            ExperimentManifestEntry(
-                module_id=b.module_id,
-                experiment_id=b.experiment_id,
-                title=b.title,
-                subtitle=b.subtitle,
-                tags=b.tags,
-                json_path=f"{b.module_id}/{b.experiment_id}/experiment.json",
-                bin_path=f"{b.module_id}/{b.experiment_id}/{b.binary.filename}",
-                final_l2_relative_error=b.training.final_l2_relative_error,
-                final_max_abs_error=b.training.final_max_abs_error,
-                total_wall_sec=b.training.total_wall_sec,
-                param_errors_pct={
-                    p.name: p.relative_error_pct for p in b.inverse_params
-                },
-            )
+        merged_entries[b.experiment_id] = ExperimentManifestEntry(
+            module_id=b.module_id,
+            experiment_id=b.experiment_id,
+            title=b.title,
+            subtitle=b.subtitle,
+            tags=b.tags,
+            json_path=f"{b.module_id}/{b.experiment_id}/experiment.json",
+            bin_path=f"{b.module_id}/{b.experiment_id}/{b.binary.filename}",
+            final_l2_relative_error=b.training.final_l2_relative_error,
+            final_max_abs_error=b.training.final_max_abs_error,
+            total_wall_sec=b.training.total_wall_sec,
+            param_errors_pct={
+                p.name: p.relative_error_pct for p in b.inverse_params
+            },
         )
+    entries = list(merged_entries.values())
 
     existing_modules[module_id] = ModuleManifest(
         module_id=module_id,

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-29T22:05:01.979873+00:00",
+  "generated_at": "2026-11-29T23:47:56.138902+00:00",
   "modules": [
     {
       "module_id": "m01_heat_1d",
@@ -112,6 +112,28 @@
           "param_errors_pct": {
             "alpha": 8.6857,
             "q_w": 11.4826
+          }
+        },
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "pure_nn_no_physics",
+          "title": "Pure NN (Physics OFF · λ_PDE = 0) — 10% Noise",
+          "subtitle": "Standard data-only neural network overfitting noisy sensors with zero physics",
+          "tags": {
+            "noise_pct": 10.0,
+            "optimizer": "Adam + L-BFGS (Data Only)",
+            "normalized": true,
+            "physics": false,
+            "sensor_zone": "interior"
+          },
+          "json_path": "m01_heat_1d/pure_nn_no_physics/experiment.json",
+          "bin_path": "m01_heat_1d/pure_nn_no_physics/fields.bin",
+          "final_l2_relative_error": 0.0557,
+          "final_max_abs_error": 3.6005,
+          "total_wall_sec": 161.366,
+          "param_errors_pct": {
+            "alpha": 49.3312,
+            "q_w": 50.0
           }
         }
       ]

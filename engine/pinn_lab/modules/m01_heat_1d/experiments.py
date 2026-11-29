@@ -209,6 +209,49 @@ def get_presets(device: str = "cpu", fast: bool = False) -> dict[str, Experiment
             ),
             schedule_label=f"Adam ({adam_n}) + L-BFGS ({lbfgs_n})",
         ),
+        "pure_nn_no_physics": ExperimentPreset(
+            config=Heat1DConfig(
+                experiment_id="pure_nn_no_physics",
+                title="Pure NN (Physics OFF · λ_PDE = 0) — 10% Noise",
+                subtitle="Standard data-only neural network overfitting noisy sensors with zero physics",
+                description=(
+                    "Identical MLP trained on sparse 10% noisy measurements with all physics "
+                    "losses turned off (λ_PDE = λ_LBC = λ_RBC = λ_IC = 0). Without physical "
+                    "regularization, the network memorizes sensor noise, diverges at x = 0, "
+                    "and cannot recover α or q_w."
+                ),
+                tags={
+                    "noise_pct": 10,
+                    "optimizer": "Adam + L-BFGS (Data Only)",
+                    "normalized": True,
+                    "physics": False,
+                    "sensor_zone": "interior",
+                },
+                noise_level_pct=10.0,
+                normalized=True,
+                sensor_x_range=(0.12, 0.92),
+                sensor_region_label="Interior sensors [0.12m, 0.92m]",
+                num_sensor_x=10,
+                num_sensor_t=25,
+                w_data=10.0,
+                w_pde=0.0,
+                w_lbc=0.0,
+                w_rbc=0.0,
+                w_ic=0.0,
+                device=device,
+                dtype="float64",
+            ),
+            train=TrainConfig(
+                adam_steps=adam_n,
+                adam_lr=3e-3,
+                adam_lr_min=3e-4,
+                lbfgs_steps=lbfgs_n,
+                log_every=50,
+                num_snapshots=num_snaps,
+                print_every=500,
+            ),
+            schedule_label=f"Adam ({adam_n}) + L-BFGS ({lbfgs_n}, Data Only)",
+        ),
     }
     return presets
 
