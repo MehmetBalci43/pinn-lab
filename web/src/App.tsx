@@ -16,6 +16,7 @@ const TOTAL_CHAPTERS = 8;
 const NEEDED_EXPERIMENTS = [
   "clean_adam_lbfgs",
   "noisy10_adam_lbfgs",
+  "pure_nn_no_physics",
   "unnormalized_adam",
   "sensor_stress_right_half",
 ];
@@ -78,6 +79,7 @@ export function App() {
 
   const progressPct = (step / TOTAL_CHAPTERS) * 100;
   const noisyExp = experiments["noisy10_adam_lbfgs"];
+  const noPhysicsExp = experiments["pure_nn_no_physics"];
   const cleanExp = experiments["clean_adam_lbfgs"];
 
   return (
@@ -148,15 +150,21 @@ export function App() {
               <ChapterMLP isActive={step === 3} />
             </div>
 
-            {/* 04: Animated AutoDiff -> Composite Loss -> Backprop */}
-            <div className={step === 4 ? "block" : "hidden"}>
-              <ChapterAutodiffLoss />
-            </div>
+            {/* 04: Live Physics Residual Probe (AutoDiff -> Penalty -> Backprop) */}
+            {noisyExp && (
+              <div className={step === 4 ? "block" : "hidden"}>
+                <ChapterAutodiffLoss experiment={noisyExp} />
+              </div>
+            )}
 
-            {/* 05: Physics Policing Animation (1D curve fitting) */}
+            {/* 05: Physics Policing Animation (PINN vs Pure NN) */}
             {noisyExp && (
               <div className={step === 5 ? "block" : "hidden"}>
-                <Chapter3PhysicsPolice noisyExperiment={noisyExp} isActive={step === 5} />
+                <Chapter3PhysicsPolice
+                  noisyExperiment={noisyExp}
+                  noPhysicsExperiment={noPhysicsExp}
+                  isActive={step === 5}
+                />
               </div>
             )}
 
