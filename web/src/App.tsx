@@ -1,207 +1,187 @@
 import { useEffect, useState } from "react";
-import { Activity, BookOpen, Flame, FlaskConical } from "lucide-react";
-import { PaperOverview } from "./core/components/PaperOverview";
-import { WorkbenchView } from "./core/components/WorkbenchView";
-import { MODULE_REGISTRY } from "./core/registry";
-import { LabManifest, LoadedExperiment } from "./core/types/experiment";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { LoadedExperiment } from "./core/types/experiment";
 import { loadExperiment, loadLabManifest } from "./core/utils/loader";
+import { Chapter1HeatLaw } from "./essay/Chapter1HeatLaw";
+import { Chapter2NoisyProblem } from "./essay/Chapter2NoisyProblem";
+import { Chapter3PhysicsPolice } from "./essay/Chapter3PhysicsPolice";
+import { Chapter4InverseDiscovery } from "./essay/Chapter4InverseDiscovery";
+import { Chapter5Benchmark } from "./essay/Chapter5Benchmark";
 
-type WorkspaceTab = "overview" | "live" | "workbench";
+const TOTAL_CHAPTERS = 5;
+
+const NEEDED_EXPERIMENTS = [
+  "clean_adam_lbfgs",
+  "noisy10_adam_lbfgs",
+  "unnormalized_adam",
+  "sensor_stress_right_half",
+];
 
 export function App() {
-  const [manifest, setManifest] = useState<LabManifest | null>(null);
-  const [manifestError, setManifestError] = useState<string | null>(null);
-  const [activeModuleId, setActiveModuleId] = useState<string>("m01_heat_1d");
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
+  const [step, setStep] = useState<number>(1);
+  const [experiments, setExperiments] = useState<Record<string, LoadedExperiment>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Lifted experiment state shared across PaperOverview and PINN Inspector
-  const [selectedExpId, setSelectedExpId] = useState<string>("clean_adam_lbfgs");
-  const [loadedExp, setLoadedExp] = useState<LoadedExperiment | null>(null);
-  const [expLoading, setExpLoading] = useState<boolean>(false);
-  const [expError, setExpError] = useState<string | null>(null);
-
+  // Preload the 4 experiment bundles once so chapter transitions are instantaneous
   useEffect(() => {
-    loadLabManifest()
-      .then((m) => {
-        setManifest(m);
-        const mod = m.modules.find((x) => x.module_id === activeModuleId) ?? m.modules[0];
-        if (mod) {
-          setActiveModuleId(mod.module_id);
-          if (mod.experiments.length > 0) {
-            setSelectedExpId(mod.experiments[0].experiment_id);
-          }
-        }
-      })
-      .catch((err) => setManifestError(String(err)));
-  }, []);
-
-  const reg = MODULE_REGISTRY[activeModuleId] ?? MODULE_REGISTRY["m01_heat_1d"];
-  const activeManifestMod = manifest?.modules.find(
-    (m) => m.module_id === activeModuleId
-  );
-
-  // Load selected experiment bundle whenever module or scenario changes
-  useEffect(() => {
-    if (!activeManifestMod) return;
-    const entry =
-      activeManifestMod.experiments.find((e) => e.experiment_id === selectedExpId) ??
-      activeManifestMod.experiments[0];
-    if (!entry) return;
-
     let cancelled = false;
-    setExpLoading(true);
-    setExpError(null);
-    loadExperiment(entry)
-      .then((exp) => {
-        if (!cancelled) {
-          setLoadedExp(exp);
-          setExpLoading(false);
-        }
+    loadLabManifest()
+      .then((manifest) => {
+        const mod = manifest.modules.find((m) => m.module_id === "m01_heat_1d");
+        if (!mod) throw new Error("Module m01_heat_1d not found in manifest.json");
+        const targets = mod.experiments.filter((e) =>
+          NEEDED_EXPERIMENTS.includes(e.experiment_id)
+        );
+        return Promise.all(
+          targets.map(async (entry) => [entry.experiment_id, await loadExperiment(entry)] as const)
+        );
+      })
+      .then((pairs) => {
+        if (cancelled) return;
+        const map: Record<string, LoadedExperiment> = {};
+        pairs.forEach(([id, data]) => {
+          map[id] = data;
+        });
+        setExperiments(map);
+        setLoading(false);
       })
       .catch((err) => {
         if (!cancelled) {
-          setExpError(String(err));
-          setExpLoading(false);
+          setError(String(err));
+          setLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [activeManifestMod, selectedExpId]);
+  }, []);
 
+  // Keyboard navigation (← / →)
   useEffect(() => {
-    document.documentElement.style.setProperty("--module-accent", reg.accentColor);
-  }, [reg.accentColor]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        setStep((s) => Math.min(TOTAL_CHAPTERS, s + 1));
+      } else if (e.key === "ArrowLeft") {
+        setStep((s) => Math.max(1, s - 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const LiveViewport = reg.LiveViewport;
+  const progressPct = (step / TOTAL_CHAPTERS) * 100;
+  const noisyExp = experiments["noisy10_adam_lbfgs"];
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#050507] text-[#F0F1F5]">
-      {/* Minimal Obsidian Top Bar */}
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#0B0C0F] px-4">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded bg-[#FF6B2C]/20 text-[#FF6B2C] ring-1 ring-[#FF6B2C]/40">
-              <FlaskConical className="h-3.5 w-3.5" />
-            </div>
-            <span className="font-sans text-sm font-semibold tracking-tight text-[#F0F1F5]">
-              PINN LAB
-            </span>
-          </div>
+    <div className="flex min-h-screen w-full flex-col bg-[#09090b] text-zinc-100">
+      {/* Ultra-thin Top Progress Bar */}
+      <div className="fixed top-0 right-0 left-0 z-30 h-[2px] bg-white/[0.06]">
+        <div
+          className="h-full bg-[#FF6B2C] transition-all duration-300 ease-out"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
 
-          <span className="text-white/15">/</span>
-
-          <select
-            value={activeModuleId}
-            onChange={(e) => setActiveModuleId(e.target.value)}
-            className="rounded border border-white/10 bg-[#111216] px-2.5 py-1 font-mono text-[11px] font-medium text-[#F0F1F5] outline-none transition hover:border-white/25"
-            aria-label="Select Research Module"
-          >
-            {Object.values(MODULE_REGISTRY).map((m) => (
-              <option key={m.moduleId} value={m.moduleId}>
-                {m.code} — {m.shortTitle}
-              </option>
-            ))}
-          </select>
+      {/* Minimal Header */}
+      <header className="mx-auto flex w-full max-w-4xl items-center justify-between px-6 pt-6 pb-2">
+        <div className="font-mono text-[11px] tracking-[0.14em] text-zinc-500 uppercase">
+          01 // 1D Heat Inverse
         </div>
 
-        {/* Clean 3-Tab Mode Switcher */}
-        <nav className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#050507] p-0.5 font-mono text-[11px]">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
-              activeTab === "overview"
-                ? "bg-[#FF6B2C] font-semibold text-[#050507]"
-                : "text-[#9499A8] hover:text-[#F0F1F5]"
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Paper & Pipeline
-          </button>
-          <button
-            onClick={() => setActiveTab("live")}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
-              activeTab === "live"
-                ? "bg-[#FF6B2C] font-semibold text-[#050507]"
-                : "text-[#9499A8] hover:text-[#F0F1F5]"
-            }`}
-          >
-            <Flame className="h-3.5 w-3.5" />
-            Live Physics
-          </button>
-          <button
-            onClick={() => setActiveTab("workbench")}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
-              activeTab === "workbench"
-                ? "bg-[#FF6B2C] font-semibold text-[#050507]"
-                : "text-[#9499A8] hover:text-[#F0F1F5]"
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            PINN Inspector
-          </button>
-        </nav>
-
-        <div className="hidden items-center gap-2 font-mono text-[10px] text-[#9499A8] md:flex">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-          <span>
-            {manifest
-              ? `${manifest.modules.reduce((acc, m) => acc + m.experiments.length, 0)} runs`
-              : "loading..."}
+        {/* Minimal Step Dots */}
+        <div className="flex items-center gap-2">
+          {Array.from({ length: TOTAL_CHAPTERS }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              onClick={() => setStep(n)}
+              aria-label={`Bölüm ${n}`}
+              className={`h-1.5 rounded-full transition-all duration-200 ${
+                step === n
+                  ? "w-6 bg-[#FF6B2C]"
+                  : n < step
+                    ? "w-1.5 bg-zinc-500 hover:bg-zinc-300"
+                    : "w-1.5 bg-zinc-800 hover:bg-zinc-600"
+              }`}
+            />
+          ))}
+          <span className="ml-2 font-mono text-[11px] tabular-nums text-zinc-500">
+            {step} / {TOTAL_CHAPTERS}
           </span>
         </div>
       </header>
 
-      {/* Persistent Mounted Views (CSS hidden preserves 100% of simulation & scrubber state!) */}
-      <main className="relative flex-1 overflow-hidden">
-        {/* Tab 1: Paper & Pipeline Overview */}
-        <div className={activeTab === "overview" ? "h-full w-full" : "hidden"}>
-          {manifestError ? (
-            <div className="flex h-full items-center justify-center p-6 font-mono text-xs text-[#FB7185]">
-              Failed to load manifest: {manifestError}
+      {/* Main Centered Visual Essay Stage */}
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-6 py-8">
+        {error ? (
+          <div className="font-mono text-xs text-rose-400">
+            Veri yüklenemedi: {error}
+          </div>
+        ) : loading ? (
+          <div className="flex items-center justify-center gap-2 font-mono text-xs text-zinc-500">
+            <Loader2 className="h-4 w-4 animate-spin text-[#FF6B2C]" />
+            Deney verileri hazırlanıyor...
+          </div>
+        ) : (
+          <>
+            {/* Keep Chapter 1 mounted so wall simulation state never resets */}
+            <div className={step === 1 ? "block" : "hidden"}>
+              <Chapter1HeatLaw isActive={step === 1} />
             </div>
-          ) : activeManifestMod ? (
-            <PaperOverview
-              moduleManifest={activeManifestMod}
-              activeExperimentId={selectedExpId}
-              activeExperiment={loadedExp}
-              onSelectExperiment={(id, openInspector) => {
-                setSelectedExpId(id);
-                if (openInspector) setActiveTab("workbench");
-              }}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center font-mono text-xs text-[#9499A8]">
-              Loading module...
-            </div>
-          )}
-        </div>
 
-        {/* Tab 2: Live Physics (stays mounted — never resets t, u[], or pause state!) */}
-        <div className={activeTab === "live" ? "h-full w-full" : "hidden"}>
-          <LiveViewport isActive={activeTab === "live"} />
-        </div>
+            {noisyExp && (
+              <div className={step === 2 ? "block" : "hidden"}>
+                <Chapter2NoisyProblem noisyExperiment={noisyExp} />
+              </div>
+            )}
 
-        {/* Tab 3: PINN Inspector (stays mounted — preserves epoch scrubber & crosshairs!) */}
-        <div className={activeTab === "workbench" ? "h-full w-full" : "hidden"}>
-          {activeManifestMod ? (
-            <WorkbenchView
-              moduleManifest={activeManifestMod}
-              selectedExpId={selectedExpId}
-              onSelectExperiment={setSelectedExpId}
-              loaded={loadedExp}
-              loading={expLoading}
-              error={expError}
-              isActive={activeTab === "workbench"}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center font-mono text-xs text-[#9499A8]">
-              Loading module...
+            {noisyExp && (
+              <div className={step === 3 ? "block" : "hidden"}>
+                <Chapter3PhysicsPolice noisyExperiment={noisyExp} isActive={step === 3} />
+              </div>
+            )}
+
+            {noisyExp && (
+              <div className={step === 4 ? "block" : "hidden"}>
+                <Chapter4InverseDiscovery experiment={noisyExp} isActive={step === 4} />
+              </div>
+            )}
+
+            <div className={step === 5 ? "block" : "hidden"}>
+              <Chapter5Benchmark experiments={experiments} />
             </div>
-          )}
-        </div>
+          </>
+        )}
       </main>
+
+      {/* Minimal Bottom Prev / Next Navigation */}
+      <footer className="mx-auto flex w-full max-w-4xl items-center justify-between px-6 pt-2 pb-7">
+        <button
+          onClick={() => setStep((s) => Math.max(1, s - 1))}
+          disabled={step === 1}
+          className="flex items-center gap-2 rounded-full px-3.5 py-2 font-mono text-xs text-zinc-400 transition hover:bg-white/[0.05] hover:text-zinc-100 disabled:pointer-events-none disabled:opacity-25"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Önceki
+        </button>
+
+        <span className="hidden font-mono text-[10.5px] text-zinc-600 sm:inline">
+          ← / → tuşlarıyla gez · Space ile oynat
+        </span>
+
+        <button
+          onClick={() => setStep((s) => Math.min(TOTAL_CHAPTERS, s + 1))}
+          disabled={step === TOTAL_CHAPTERS}
+          className="flex items-center gap-2 rounded-full bg-white/[0.07] px-4 py-2 font-mono text-xs text-zinc-100 transition hover:bg-[#FF6B2C] hover:text-[#09090b] disabled:pointer-events-none disabled:opacity-25"
+        >
+          Sonraki
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </footer>
     </div>
   );
 }
