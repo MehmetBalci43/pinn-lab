@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-11-29T22:05:01.979873+00:00",
+  "modules": [
+    {
+      "module_id": "m01_heat_1d",
+      "title": "1D Inverse Heat Transfer (Dual Neumann)",
+      "paper_citation": "Billah, M. M., Khan, A. I., Liu, J., & Dutta, P. (2023). Physics-informed deep neural network for inverse heat transfer problems in materials. Materials Today Communications, 35, 106336.",
+      "paper_doi": "10.1016/j.mtcomm.2023.106336",
+      "pde_latex": "\\frac{\\partial T}{\\partial t} = \\alpha \\frac{\\partial^2 T}{\\partial x^2}, \\quad -k\\left.\\frac{\\partial T}{\\partial x}\\right|_{x=0} = q_w, \\quad \\left.\\frac{\\partial T}{\\partial x}\\right|_{x=L} = 0",
+      "experiments": [
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "clean_adam_lbfgs",
+          "title": "0% Noise — Adam + L-BFGS (Normalized)",
+          "subtitle": "Flagship inverse recovery of α and q_w with Fourier non-dimensionalization",
+          "tags": {
+            "noise_pct": 0.0,
+            "optimizer": "Adam + L-BFGS",
+            "normalized": true,
+            "sensor_zone": "full"
+          },
+          "json_path": "m01_heat_1d/clean_adam_lbfgs/experiment.json",
+          "bin_path": "m01_heat_1d/clean_adam_lbfgs/fields.bin",
+          "final_l2_relative_error": 0.007202,
+          "final_max_abs_error": 2.3192,
+          "total_wall_sec": 64.266,
+          "param_errors_pct": {
+            "alpha": 0.0969,
+            "q_w": 0.2579
+          }
+        },
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "noisy10_adam_lbfgs",
+          "title": "10% Gaussian Noise — Adam + L-BFGS",
+          "subtitle": "Inverse parameter robustness under heavy experimental measurement noise",
+          "tags": {
+            "noise_pct": 10.0,
+            "optimizer": "Adam + L-BFGS",
+            "normalized": true,
+            "sensor_zone": "full"
+          },
+          "json_path": "m01_heat_1d/noisy10_adam_lbfgs/experiment.json",
+          "bin_path": "m01_heat_1d/noisy10_adam_lbfgs/fields.bin",
+          "final_l2_relative_error": 0.009993,
+          "final_max_abs_error": 2.7234,
+          "total_wall_sec": 42.206,
+          "param_errors_pct": {
+            "alpha": 0.1447,
+            "q_w": 0.303
+          }
+        },
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "clean_adam_only",
+          "title": "0% Noise — Pure Adam (Normalized)",
+          "subtitle": "First-order optimizer comparison at equal total step budget",
+          "tags": {
+            "noise_pct": 0.0,
+            "optimizer": "Adam only",
+            "normalized": true,
+            "sensor_zone": "full"
+          },
+          "json_path": "m01_heat_1d/clean_adam_only/experiment.json",
+          "bin_path": "m01_heat_1d/clean_adam_only/fields.bin",
+          "final_l2_relative_error": 0.040347,
+          "final_max_abs_error": 4.8115,
+          "total_wall_sec": 57.746,
+          "param_errors_pct": {
+            "alpha": 8.9974,
+            "q_w": 9.894
+          }
+        },
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "unnormalized_adam",
+          "title": "Unnormalized Raw Baseline — Pure Adam",
+          "subtitle": "Why raw coordinates (t ∈ [0, 3600], q_w ~ 10⁴) needed 3M iterations in the paper",
+          "tags": {
+            "noise_pct": 0.0,
+            "optimizer": "Adam only",
+            "normalized": false,
+            "sensor_zone": "full"
+          },
+          "json_path": "m01_heat_1d/unnormalized_adam/experiment.json",
+          "bin_path": "m01_heat_1d/unnormalized_adam/fields.bin",
+          "final_l2_relative_error": 0.207741,
+          "final_max_abs_error": 14.5189,
+          "total_wall_sec": 35.703,
+          "param_errors_pct": {
+            "alpha": 109.419,
+            "q_w": 50.0109
+          }
+        },
+        {
+          "module_id": "m01_heat_1d",
+          "experiment_id": "sensor_stress_right_half",
+          "title": "Sensor Stress Test — Right Half Only [0.5m, 1.0m]",
+          "subtitle": "Reconstructing inaccessible left boundary flux from remote sensors only",
+          "tags": {
+            "noise_pct": 0.0,
+            "optimizer": "Adam + L-BFGS",
+            "normalized": true,
+            "sensor_zone": "right_half"
+          },
+          "json_path": "m01_heat_1d/sensor_stress_right_half/experiment.json",
+          "bin_path": "m01_heat_1d/sensor_stress_right_half/fields.bin",
+          "final_l2_relative_error": 0.059564,
+          "final_max_abs_error": 2.2524,
+          "total_wall_sec": 40.147,
+          "param_errors_pct": {
+            "alpha": 8.6857,
+            "q_w": 11.4826
+          }
+        }
+      ]
+    }
+  ]
+}
