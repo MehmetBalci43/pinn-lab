@@ -1,5 +1,7 @@
 # PINN Lab
 
+> **Live Demo:** [https://pinn-lab-studio.netlify.app](https://pinn-lab-studio.netlify.app)
+
 Modular **Physics-Informed Neural Network (PINN)** research engine & interactive visual essay studio — built to turn academic PDE papers into reproducible inverse-problem benchmarks and 3Blue1Brown / Distill-style interactive web explanations.
 
 ---
