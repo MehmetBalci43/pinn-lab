@@ -21,6 +21,8 @@ import torch.nn as nn
 from pinn_lab.core.network import MLP
 from .analytical import AluminumWallParams, sinusoidal_flux_exact
 
+torch.set_num_threads(4)  # keep a thin laptop cool: never use all cores
+
 
 def _grad_norm(loss: torch.Tensor, params: list[nn.Parameter]) -> float:
     grads = torch.autograd.grad(loss, params, retain_graph=True, allow_unused=True)

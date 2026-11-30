@@ -48,3 +48,12 @@ In Case IIb (sinusoidal flux), Billah et al. (2023) discarded $\mathcal{L}_{\tex
 In [`dual_net.py`](../engine/pinn_lab/modules/m01_heat_1d/dual_net.py), we implement:
 - **Coupled Dual-Network PINN:** $T_\theta(\hat{x}, \hat{t})$ jointly trained with a boundary sub-network $q_\phi(\hat{t})$ while keeping $\mathcal{L}_{\text{PDE}} + \mathcal{L}_{\text{LBC}} + \mathcal{L}_{\text{RBC}} + \mathcal{L}_{\text{IC}}$ active, recovering the entire continuous sinusoidal waveform $q_w(t)$ and scalar $\alpha$ simultaneously from 5% noisy interior sensors.
 - **Gradient-Norm Adaptive Weighting (Wang et al., 2021):** Dynamically balances $\lambda_{\text{PDE}}$ and $\lambda_{\text{LBC}}$ against $\|\nabla_\theta (\lambda_{\text{Data}}\mathcal{L}_{\text{Data}})\|_2$ during Adam warmup before L-BFGS refinement.
+
+---
+
+## 5. Negative Result: Dual-Network q(t) Is Still Ill-Posed (Open Problem)
+
+The committed run recovers alpha to 0.84% but q(t) only to 18.0% relative L2. Error is concentrated at the end of the window (t > 1400 s, more than half of the squared error): the predicted flux keeps decaying instead of rising again. This is expected for inverse heat conduction, where diffusion smooths the flux so late-time flux barely affects interior sensors.
+
+Two follow-up attempts changed three things at once (two-period observation window, sensors nearer the heated wall, Wang et al. gradient-statistics weighting) and were both WORSE: q(t) L2 = 48.3% (max/mean ratio) and 42.4% (mean/mean ratio, weights capped at 60). In both, the adaptive weights saturated at their caps, so weighting alone is not the lever. Because the changes were not isolated, we cannot say which one hurt. Next step: change one factor at a time, and try smoothness regularization on q_phi and Tikhonov-style penalties.
+
