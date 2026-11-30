@@ -111,8 +111,8 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
           <strong className="text-zinc-200">Wang et al. (2021) adaptif gradyan ağırlıklandırması</strong>{" "}
           ile PDE kaybını açık tutarak <MathBlock latex="\alpha" />'yı{" "}
           <strong className="text-[#34D399]">%{data.alpha_error_pct.toFixed(2)}</strong> hatayla buldu;
-          akı dalgasının şeklini yakaladı ancak genliği henüz tam oturmadı
-          (q(t) L₂ hatası %{data.q_l2_error_pct.toFixed(1)}). Bu hâlâ açık bir iyileştirme noktası.
+          akı dalgasının ilk yarısını yakaladı ancak son çeyrekte (t &gt; 1400 s) gerçek
+          dalgadan sapıyor (q(t) L₂ hatası %{data.q_l2_error_pct.toFixed(1)}). Bu hâlâ açık bir iyileştirme noktası.
         </p>
       </div>
 
