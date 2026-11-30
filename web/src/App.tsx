@@ -85,7 +85,7 @@ export function App() {
         fetch("/experiments/m01_heat_1d/live_mlp_weights.json").then((r) =>
           r.ok ? (r.json() as Promise<LiveMLPBundle>) : null
         ),
-        fetch("/experiments/m01_heat_1d/dual_net_sinusoidal.json").then((r) =>
+        fetch("/experiments/m01_heat_1d/dual_net_sinusoidal.json?v=2").then((r) =>
           r.ok ? (r.json() as Promise<DualNetBundle>) : null
         ),
         fetch("/experiments/m02_heat_2d/inverse_2d.json").then((r) =>
