@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { Cpu } from "lucide-react";
 import { MathBlock } from "../core/components/MathBlock";
-import { LoadedExperiment, readFieldSlice } from "../core/types/experiment";
+import { evaluateLiveMLP, LiveMLPBundle } from "../core/utils/liveMLP";
 import { CodeToggle } from "./CodeToggle";
 
 interface ChapterAutodiffLossProps {
-  experiment: LoadedExperiment;
+  liveMLP: LiveMLPBundle;
 }
 
 const AUTODIFF_CODE = `# 1) İç noktalarda Otomatik Türev (create_graph=True kritik!)
@@ -22,101 +23,72 @@ total_loss = 10.0 * loss_data + 10.0 * loss_pde + 1.0 * loss_lbc
 total_loss.backward()`;
 
 /**
- * Bölüm 04: Canlı Fizik Dedektörü (AutoDiff → PDE Residual → Backprop)
- * Users drag a probe coordinate `x` along the wall and compare Early (Step ~100) vs.
- * Converged (Step 2800) to see REAL ∂T̂/∂t vs. α·∂²T̂/∂x² numbers and the live penalty!
+ * Bölüm 04: Canlı Fizik Dedektörü — REAL IN-BROWSER PyTorch MLP + Exact Analytical Autodiff!
+ * Evaluates trained PyTorch weights directly in TypeScript via forward-mode tanh Jet propagation
+ * at ANY continuous (x, t) coordinate with zero precomputed grid interpolation.
  */
-export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
-  const { bundle, buffer } = experiment;
-  const tAxis = bundle.axes[0];
-  const xAxis = bundle.axes[1];
-  const nt = tAxis.size;
-  const nx = xAxis.size;
-
+export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
   const [probeMode, setProbeMode] = useState<"early" | "converged">("early");
-  const [xIdx, setXIdx] = useState<number>(2); // x = 0.04 m where early PDE mismatch is vivid
+  const [xPhys, setXPhys] = useState<number>(0.08);
+  const [tPhys, setTPhys] = useState<number>(2100);
 
-  // Pick early (~Step 100) and final snapshot indices
-  const { earlyIdx, finalIdx } = useMemo(() => {
-    const snaps = bundle.binary.snapshots;
-    let best = 1;
-    let bestDiff = Infinity;
-    for (let i = 0; i < snaps.length; i++) {
-      const d = Math.abs(snaps[i].step - 100);
-      if (d < bestDiff) {
-        bestDiff = d;
-        best = i;
-      }
-    }
-    return { earlyIdx: best, finalIdx: snaps.length - 1 };
-  }, [bundle.binary.snapshots]);
+  const ckpt = probeMode === "early" ? liveMLP.early : liveMLP.converged;
 
-  const snapIdx = probeMode === "early" ? earlyIdx : finalIdx;
-  const snap = bundle.binary.snapshots[snapIdx];
-  const field = useMemo(() => readFieldSlice(buffer, snap.pred_slice), [buffer, snap]);
-
-  // Evaluate REAL central finite-difference derivatives on the PINN predicted field at t = 2100s
-  const tIdx = Math.round((2100 / tAxis.max) * (nt - 1));
-  const safeXIdx = Math.min(nx - 2, Math.max(1, xIdx));
-  const safeTIdx = Math.min(nt - 2, Math.max(1, tIdx));
-
-  const dx = xAxis.values[1] - xAxis.values[0];
-  const dt = tAxis.values[1] - tAxis.values[0];
-  const alphaEst = snap.params["alpha"] ?? 9.868e-5;
-
-  const T_center = field[safeTIdx * nx + safeXIdx];
-  const dT_dt =
-    (field[(safeTIdx + 1) * nx + safeXIdx] - field[(safeTIdx - 1) * nx + safeXIdx]) /
-    (2 * dt);
-  const d2T_dx2 =
-    (field[safeTIdx * nx + (safeXIdx + 1)] -
-      2 * T_center +
-      field[safeTIdx * nx + (safeXIdx - 1)]) /
-    (dx * dx);
-
-  const lhs = dT_dt;                   // °C/s
-  const rhs = alphaEst * d2T_dx2;      // °C/s
-  const residual = Math.abs(lhs - rhs); // °C/s
-  const residualPct = Math.min(100, (residual / 0.008) * 100);
-  const isBalanced = residual < 0.0006;
-
-  // Mini wall curve for interactive probe dragging
-  const profile = useMemo(
-    () => Array.from({ length: nx }, (_, xi) => field[safeTIdx * nx + xi]),
-    [field, safeTIdx, nx]
+  // LIVE IN-BROWSER NEURAL NETWORK FORWARD + EXACT ANALYTICAL 1st & 2nd DERIVATIVES
+  const live = useMemo(
+    () => evaluateLiveMLP(liveMLP, ckpt, xPhys, tPhys),
+    [liveMLP, ckpt, xPhys, tPhys]
   );
-  const yMax = Math.max(25, ...profile) * 1.12;
 
+  // Sample 65 continuous points directly from the live in-browser MLP to draw T̂(x, t)
+  const profile = useMemo(() => {
+    const pts: { x: number; T: number }[] = [];
+    for (let i = 0; i <= 64; i++) {
+      const x = i / 64;
+      pts.push({ x, T: evaluateLiveMLP(liveMLP, ckpt, x, tPhys).T });
+    }
+    return pts;
+  }, [liveMLP, ckpt, tPhys]);
+
+  const residualPct = Math.min(100, (live.residual / 0.008) * 100);
+  const isBalanced = live.residual < 0.0006;
+
+  const yMax = Math.max(25, ...profile.map((p) => p.T)) * 1.12;
   const W = 760;
   const H = 148;
-  const pad = { top: 14, right: 20, bottom: 26, left: 46 };
+  const pad = { top: 16, right: 20, bottom: 26, left: 46 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
-  const toX = (i: number) => pad.left + (i / (nx - 1)) * plotW;
+  const toX = (x: number) => pad.left + x * plotW;
   const toY = (v: number) => pad.top + plotH * (1 - Math.max(0, v) / yMax);
 
   const curvePath = profile
-    .map((v, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? "M" : "L"}${toX(p.x).toFixed(1)},${toY(p.T).toFixed(1)}`)
     .join(" ");
 
   return (
     <div className="flex flex-col">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-            Bölüm 04
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
+              Bölüm 04
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#34D399] ring-1 ring-[#34D399]/30">
+              <Cpu className="h-3 w-3" />
+              Canlı Tarayıcı MLP · Tam Analitik Türev
+            </span>
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Canlı Fizik Dedektörü: AutoDiff & Ceza
+            Canlı Fizik Dedektörü: Gerçek Sinir Ağı & AutoDiff
           </h1>
           <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-            Ağın çıktısı <MathBlock latex="\hat{T}" /> her noktada ısı denklemine sokulur.
-            Aşağıdaki <span className="text-[#22D3EE]">probu</span> duvar boyunca kaydır:
-            denklemin iki tarafı tutmuyorsa aradaki fark ceza olarak geri akar.
+            Bu ekranda önceden kaydedilmiş ızgara yok: eğitilmiş PyTorch ağırlıkları
+            doğrudan tarayıcında çalışıyor. <MathBlock latex="(x, t)" /> kaydırıcılarını
+            oynattığında tam analitik <MathBlock latex="\tanh" /> türevleri anlık hesaplanır.
           </p>
         </div>
 
-        {/* Early vs Converged Toggle */}
         <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 font-mono text-xs">
           <button
             onClick={() => setProbeMode("early")}
@@ -126,7 +98,7 @@ export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Eğitim Başı (Adım {bundle.binary.snapshots[earlyIdx].step})
+            Eğitim Başı (Adım {liveMLP.early.step})
           </button>
           <button
             onClick={() => setProbeMode("converged")}
@@ -136,19 +108,18 @@ export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Eğitim Sonu (Adım {bundle.binary.snapshots[finalIdx].step})
+            Eğitim Sonu (Adım {liveMLP.converged.step})
           </button>
         </div>
       </div>
 
-      {/* Interactive Probe Curve */}
+      {/* Live MLP Curve */}
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible">
         <line x1={pad.left} x2={W - pad.right} y1={pad.top + plotH} y2={pad.top + plotH} stroke="rgba(255,255,255,0.12)" />
         <path d={curvePath} fill="none" stroke="#FF6B2C" strokeWidth="2.4" />
-        {/* Probe vertical line + glowing cyan node */}
         <line
-          x1={toX(safeXIdx)}
-          x2={toX(safeXIdx)}
+          x1={toX(xPhys)}
+          x2={toX(xPhys)}
           y1={pad.top}
           y2={pad.top + plotH}
           stroke="#22D3EE"
@@ -156,57 +127,70 @@ export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
           strokeDasharray="4 3"
         />
         <circle
-          cx={toX(safeXIdx)}
-          cy={toY(T_center)}
+          cx={toX(xPhys)}
+          cy={toY(live.T)}
           r="6"
           fill="#22D3EE"
           stroke="#09090b"
           strokeWidth="2"
         />
         <text
-          x={toX(safeXIdx)}
+          x={Math.min(W - 110, Math.max(110, toX(xPhys)))}
           y={pad.top - 2}
           textAnchor="middle"
           fill="#22D3EE"
           fontSize="11"
           fontFamily="JetBrains Mono, monospace"
         >
-          x = {xAxis.values[safeXIdx].toFixed(2)} m · T̂ = {T_center.toFixed(1)}°C
+          ({xPhys.toFixed(2)} m, {tPhys.toFixed(0)} s) → T̂ = {live.T.toFixed(2)}°C
         </text>
         <text x={pad.left} y={H - 6} fill="#71717a" fontSize="10" fontFamily="JetBrains Mono, monospace">
           0.0 m
         </text>
         <text x={W - pad.right} y={H - 6} textAnchor="end" fill="#71717a" fontSize="10" fontFamily="JetBrains Mono, monospace">
-          1.0 m (t = 2100 s)
+          1.0 m
         </text>
       </svg>
 
-      {/* Probe Position Slider */}
-      <div className="mt-1 flex items-center gap-4">
-        <span className="font-mono text-xs text-zinc-500">Probu kaydır:</span>
-        <input
-          type="range"
-          className="essay-slider flex-1"
-          min={1}
-          max={nx - 2}
-          step={1}
-          value={safeXIdx}
-          onChange={(e) => setXIdx(Number(e.target.value))}
-          aria-label="Duvar üzerindeki prob konumu"
-        />
+      {/* Continuous (x, t) Sliders */}
+      <div className="mt-2 grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div className="flex items-center gap-3">
+          <span className="w-20 font-mono text-xs text-zinc-500">x = {xPhys.toFixed(2)}m</span>
+          <input
+            type="range"
+            className="essay-slider flex-1"
+            min={0.02}
+            max={0.98}
+            step={0.01}
+            value={xPhys}
+            onChange={(e) => setXPhys(parseFloat(e.target.value))}
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="w-20 font-mono text-xs text-zinc-500">t = {tPhys.toFixed(0)}s</span>
+          <input
+            type="range"
+            className="essay-slider flex-1"
+            min={100}
+            max={3500}
+            step={25}
+            value={tPhys}
+            onChange={(e) => setTPhys(parseFloat(e.target.value))}
+          />
+        </div>
       </div>
 
-      {/* Live Equation Balance Readout (LHS vs RHS -> Penalty) */}
+      {/* Live Analytical Autodiff Balance */}
       <div className="mt-6 grid grid-cols-1 gap-4 border-t border-white/[0.08] pt-5 sm:grid-cols-3">
         <div>
           <div className="font-mono text-[11px] text-zinc-500">
             Sol Taraf · <MathBlock latex={String.raw`\partial \hat{T} / \partial t`} />
           </div>
           <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#22D3EE]">
-            {(lhs * 1000).toFixed(3)}{" "}
+            {(live.lhs * 1000).toFixed(3)}{" "}
             <span className="text-xs font-normal text-zinc-500">m°C/s</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500">Isınma hızı (AutoDiff)</div>
+          <div className="mt-0.5 text-[11px] text-zinc-500">Analitik zaman türevi</div>
         </div>
 
         <div>
@@ -214,10 +198,10 @@ export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
             Sağ Taraf · <MathBlock latex={String.raw`\alpha\,\partial^2 \hat{T} / \partial x^2`} />
           </div>
           <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#FF6B2C]">
-            {(rhs * 1000).toFixed(3)}{" "}
+            {(live.rhs * 1000).toFixed(3)}{" "}
             <span className="text-xs font-normal text-zinc-500">m°C/s</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500">Eğrilik × α (AutoDiff)</div>
+          <div className="mt-0.5 text-[11px] text-zinc-500">Analitik 2. uzay türevi × α</div>
         </div>
 
         <div>
@@ -229,7 +213,7 @@ export function ChapterAutodiffLoss({ experiment }: ChapterAutodiffLossProps) {
               isBalanced ? "text-[#34D399]" : "text-rose-400"
             }`}
           >
-            {(residual * 1000).toFixed(3)}{" "}
+            {(live.residual * 1000).toFixed(3)}{" "}
             <span className="text-xs font-normal text-zinc-500">m°C/s</span>
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
