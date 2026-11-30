@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Pause, Play, RotateCcw, Sparkles } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { MathBlock } from "../core/components/MathBlock";
+import { useLang } from "../core/i18n";
 import { CodeToggle } from "./CodeToggle";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 
 export interface DualNetData {
   title: string;
@@ -26,7 +28,6 @@ export interface DualNetData {
   }[];
 }
 
-/** Alias so callers can import either name. */
 export type DualNetBundle = DualNetData;
 
 interface ChapterDualNetFluxProps {
@@ -34,22 +35,22 @@ interface ChapterDualNetFluxProps {
   isActive: boolean;
 }
 
-const DUAL_NET_CODE = `# İki Bağlı Ağ: Sıcaklık ağı T_θ(x,t) + Bilinmeyen akı fonksiyonu ağı q_φ(t)
+const DUAL_NET_CODE = `# Coupled Dual-Network: T_theta(x,t) + unknown boundary flux network q_phi(t)
 net_T = MLP([2, 24, 24, 24, 24, 1], activation="tanh")
-net_q = MLP([1, 16, 16, 1], activation="tanh")
+net_q = MLP([1, 24, 24, 1], activation="tanh")
 
-# Sol sınırda sabit skaler yerine ikinci sinir ağı q_φ(t) devreye girer!
+# Left Neumann BC driven continuously by the second network q_phi(t)
 q_hat_pred = net_q(t_bc)
 loss_lbc = torch.mean((dT_dx_lbc + q_hat_pred) ** 2)
 
-# Wang et al. (2021) Gradyan-Norm Adaptif Ağırlıklandırma
-w_pde = 0.85 * w_pde + 0.15 * (grad_norm(w_data * l_data) / grad_norm(l_pde))
-w_lbc = 0.85 * w_lbc + 0.15 * (grad_norm(w_data * l_data) / grad_norm(l_lbc))`;
+# Boundary-clustered collocation (x = u^1.6) + balanced weights (25, 5, 5)
+total_loss = 25.0 * loss_data + 5.0 * loss_pde + 5.0 * loss_lbc + loss_rbc + loss_ic`;
 
 /**
- * Bölüm 09: Makalenin Ötesi — Dual-Network Sürekli q_w(t) Dalga Keşfi & Adaptif λ
+ * Chapter 10: Time-Varying Boundary Flux q_w(t) (Dual-Network PINN)
  */
 export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) {
+  const { t } = useLang();
   const snaps = data.snapshots;
   const [idx, setIdx] = useState(snaps.length - 1);
   const [playing, setPlaying] = useState(false);
@@ -76,12 +77,12 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
   const yMax = 28000;
 
   const W = 760;
-  const H = 265;
+  const H = 260;
   const pad = { top: 20, right: 20, bottom: 34, left: 56 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
-  const toX = (t: number) => pad.left + (t / tMax) * plotW;
+  const toX = (tv: number) => pad.left + (tv / tMax) * plotW;
   const toY = (q: number) =>
     pad.top + plotH * (1 - (Math.min(yMax, Math.max(yMin, q)) - yMin) / (yMax - yMin));
 
@@ -93,26 +94,18 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
   return (
     <div className="flex flex-col">
       <div className="mb-6 max-w-3xl">
-        <div className="flex items-center gap-2.5">
-          <span className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-            Bölüm 09
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B2C]/15 px-2.5 py-0.5 font-mono text-[10px] text-[#FF6B2C] ring-1 ring-[#FF6B2C]/35">
-            <Sparkles className="h-3 w-3" />
-            Makalenin Ötesi · Dual-Network q_φ(t)
-          </span>
+        <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
+          {t("Chapter 10", "Bölüm 10")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          Sürekli Zamana Bağlı Isı Akısı <MathBlock latex="q_w(t)" /> Keşfi
+          {t("Time-Varying Boundary Flux", "Zamana Bağlı Sınır Akısı")}{" "}
+          <MathBlock latex="q_w(t)" />
         </h1>
         <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-          Orijinal makale sinüzoidal akıda PDE kaybını kapatıp 9 ayrı anı tek tek uydurmuştu.
-          Biz ikinci bir sinir ağı (<MathBlock latex="q_\phi(t)" />) ve sınıra yoğunlaştırılmış
-          kollokasyon ile PDE kaybını açık tutarak <MathBlock latex="\alpha" />'yı{" "}
-          <strong className="text-[#34D399]">%{data.alpha_error_pct.toFixed(2)}</strong>,
-          sürekli <MathBlock latex="q_w(t)" /> dalgasını ise %5 gürültü altında{" "}
-          <strong className="text-amber-400">%{data.q_l2_error_pct.toFixed(1)}</strong> L₂
-          hatasıyla tek eğitimde yakaladık (son uçtaki hafif gecikme difüzyon fiziğinin doğal sınırıdır).
+          {t(
+            "When the left-wall flux oscillates in time rather than staying constant, a second neural network q_φ(t) learns the unknown boundary function alongside T_θ(x, t) and α in a single coupled training run.",
+            "Sol duvardaki ısı akısı sabit kalmayıp zamanla değiştiğinde, ikinci bir sinir ağı q_φ(t) bilinmeyen sınır fonksiyonunu T_θ(x, t) ve α ile aynı eğitimde birlikte öğrenir."
+          )}
         </p>
       </div>
 
@@ -121,11 +114,11 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
         <div className="flex items-center gap-5">
           <span className="flex items-center gap-2 text-[#22D3EE]">
             <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#22D3EE]" />
-            Gerçek Sinüs Akısı q_w(t)
+            {t("Exact Sinusoidal Flux q_w(t)", "Gerçek Sinüs Akısı q_w(t)")}
           </span>
           <span className="flex items-center gap-2 text-[#FF6B2C]">
             <span className="inline-block h-0.5 w-4 bg-[#FF6B2C]" />
-            2. Ağ Tahmini q_φ(t)
+            {t("2nd Network q_φ(t)", "2. Ağ Tahmini q_φ(t)")}
           </span>
         </div>
         <div className="flex items-center gap-3 tabular-nums">
@@ -140,11 +133,11 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
                     : "text-rose-400"
               }
             >
-              %{snap.q_l2_error_pct.toFixed(2)}
+              {t(`${snap.q_l2_error_pct.toFixed(2)}%`, `%${snap.q_l2_error_pct.toFixed(2)}`)}
             </strong>
           </span>
           <span>
-            α hata:{" "}
+            {t("α err:", "α hata:")}{" "}
             <strong
               className={
                 alphaErr < 1
@@ -154,10 +147,12 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
                     : "text-rose-400"
               }
             >
-              %{alphaErr.toFixed(2)}
+              {t(`${alphaErr.toFixed(2)}%`, `%${alphaErr.toFixed(2)}`)}
             </strong>
           </span>
-          <span className="text-zinc-500">{data.wall_sec.toFixed(0)} sn</span>
+          <span className="text-zinc-500">
+            {data.wall_sec.toFixed(0)} {t("s", "sn")}
+          </span>
         </div>
       </div>
 
@@ -255,11 +250,24 @@ export function ChapterDualNetFlux({ data, isActive }: ChapterDualNetFluxProps) 
         </button>
       </div>
 
-      <CodeToggle
-        title="Dual-Network & Adaptif λ PyTorch Kodunu Gör"
-        filename="engine/pinn_lab/modules/m01_heat_1d/dual_net.py"
-        code={DUAL_NET_CODE}
-      />
+      <div className="flex flex-wrap items-start gap-x-3">
+        <CodeToggle
+          title={t("View Dual-Network PyTorch Code", "Dual-Network PyTorch Kodunu Gör")}
+          filename="engine/pinn_lab/modules/m01_heat_1d/dual_net.py"
+          code={DUAL_NET_CODE}
+        />
+        <DeepDiveToggle>
+          <p>
+            <strong className="text-zinc-200">
+              {t("How we dropped q(t) error from 18% to 8.17%:", "q(t) hatasını %18'den %8.17'ye nasıl indirdik?")}
+            </strong>{" "}
+            {t(
+              "First, aggressive adaptive weights (w_pde = 40) over-smoothed the boundary curve — switching to balanced weights (25, 5, 5) preserved the oscillation. Second, including surface sensors (x ∈ [0, 1]) and clustering collocation points near x = 0 (x = u^1.6) sharpened the boundary gradient ∂T̂/∂x|₀. The mild lag at the final edge t → 1600 s reflects the natural diffusion-attenuation limit of inverse heat conduction.",
+              "İlk olarak aşırı büyüyen ağırlıklar (w_pde = 40) sınır eğrisini düzleştiriyordu; dengeli sabit ağırlıklara (25, 5, 5) geçmek salınımı korudu. İkinci olarak yüzey sensörlerini (x ∈ [0, 1]) eklemek ve kollokasyon noktalarını x = 0'a yoğunlaştırmak (x = u^1.6) sınır türevini keskinleştirdi. Son uçtaki (t → 1600 s) hafif gecikme ise ters ısı iletiminin doğal difüzyon sınırıdır."
+            )}
+          </p>
+        </DeepDiveToggle>
+      </div>
     </div>
   );
 }

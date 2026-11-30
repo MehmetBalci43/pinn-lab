@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useLang } from "../core/i18n";
 import { LoadedExperiment, readFieldSlice } from "../core/types/experiment";
 
 interface EssayPlot1DProps {
@@ -21,6 +22,7 @@ export function EssayPlot1D({
   showSensorZone = false,
   caption,
 }: EssayPlot1DProps) {
+  const { t } = useLang();
   const { bundle, buffer, exactField } = experiment;
   const tAxis = bundle.axes[0];
   const xAxis = bundle.axes[1];
@@ -87,20 +89,20 @@ export function EssayPlot1D({
         <div className="flex items-center gap-5">
           <span className="flex items-center gap-2 text-[#22D3EE]">
             <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#22D3EE]" />
-            Gerçek Sıcaklık
+            {t("Exact Temperature", "Gerçek Sıcaklık")}
           </span>
           <span className="flex items-center gap-2 text-[#FF6B2C]">
             <span className="inline-block h-0.5 w-4 bg-[#FF6B2C]" />
-            PINN Tahmini
+            {t("PINN Prediction", "PINN Tahmini")}
           </span>
           {sensorPts.length > 0 && (
             <span className="flex items-center gap-1.5 text-[#22D3EE]/75">
-              ▲ Sensör ({bundle.sensors.noise_level_pct}% gürültü)
+              ▲ {t("Sensors", "Sensör")} ({bundle.sensors.noise_level_pct}% {t("noise", "gürültü")})
             </span>
           )}
         </div>
         <span className="tabular-nums text-zinc-500">
-          {caption ?? `t = ${tActual.toFixed(0)} s · Adım ${snap.step.toLocaleString()}`}
+          {caption ?? `t = ${tActual.toFixed(0)} s · ${t("Step", "Adım")} ${snap.step.toLocaleString()}`}
         </span>
       </div>
 
@@ -135,7 +137,7 @@ export function EssayPlot1D({
               fontSize="10.5"
               fontFamily="JetBrains Mono, monospace"
             >
-              Sensör Bölgesi [{sMin.toFixed(1)}m – {sMax.toFixed(1)}m]
+              {t("Sensor Zone", "Sensör Bölgesi")} [{sMin.toFixed(1)}m – {sMax.toFixed(1)}m]
             </text>
           </g>
         )}

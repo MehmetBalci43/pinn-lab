@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { MathBlock } from "../../core/components/MathBlock";
+import { useLang } from "../../core/i18n";
 import { colormapGradientCSS, getColormapLUT } from "../../core/utils/colormaps";
 import { CodeToggle } from "../../essay/CodeToggle";
+import { DeepDiveToggle } from "../../essay/DeepDiveToggle";
 
 export interface Module02Bundle {
   module_id: string;
@@ -46,6 +48,7 @@ loss_pde = torch.mean((dT_dt - p_alpha * (d2T_dx2 + d2T_dy2)) ** 2)`;
  * Chapter 2.1: Interactive 60 FPS 2D Thermal Plate (Click/drag to inject heat!)
  */
 export function M02Chapter1LivePlate({ isActive }: { isActive: boolean }) {
+  const { t } = useLang();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
@@ -172,15 +175,16 @@ export function M02Chapter1LivePlate({ isActive }: { isActive: boolean }) {
     <div className="flex flex-col">
       <div className="mb-6 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Modül 02 · Bölüm 01
+          {t("Module 02 · Chapter 01", "Modül 02 · Bölüm 01")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          2D Isı Difüzyonu: Plaka Üzerinde Yayılım
+          {t("2D Heat Diffusion: Live Thermal Plate", "2D Isı Difüzyonu: Plaka Üzerinde Yayılım")}
         </h1>
         <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-          2 boyuta geçtiğimizde ısı hem <MathBlock latex="x" /> hem <MathBlock latex="y" />{" "}
-          ekseninde yayılır. Plakanın herhangi bir yerine <strong>tıkla veya sürükle</strong>{" "}
-          ve ısının 2D Laplasyen ile nasıl dağıldığını izle:
+          {t(
+            "In 2D, heat spreads along both x and y axes. Click or drag anywhere on the plate to inject heat hotspots and watch the 2D Laplacian smooth them out:",
+            "2 boyuta geçtiğimizde ısı hem x hem y ekseninde yayılır. Plakanın herhangi bir yerine tıkla veya sürükle ve ısının 2D Laplasyen ile nasıl dağıldığını izle:"
+          )}
         </p>
         <div className="mt-3 text-base text-zinc-200">
           <MathBlock
@@ -209,7 +213,7 @@ export function M02Chapter1LivePlate({ isActive }: { isActive: boolean }) {
             <div>
               <div className="flex items-baseline justify-between text-sm">
                 <span className="text-zinc-300">
-                  2D Difüzivite (<MathBlock latex="\alpha" />)
+                  {t("2D Diffusivity", "2D Difüzivite")} (<MathBlock latex="\alpha" />)
                 </span>
                 <span className="font-mono text-xs tabular-nums text-[#FF6B2C]">
                   {alpha.toFixed(3)}
@@ -231,13 +235,13 @@ export function M02Chapter1LivePlate({ isActive }: { isActive: boolean }) {
               className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1.5 font-mono text-xs text-zinc-300 transition hover:bg-white/5 hover:text-zinc-100"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Başlangıç Modlarını Yenile
+              {t("Reset Initial Modes", "Başlangıç Modlarını Yenile")}
             </button>
           </div>
 
           <div className="mt-6">
             <div className="mb-1.5 font-mono text-[10.5px] text-zinc-500">
-              Sıcaklık Skalası (Inferno) · Kenarlar T = 0
+              {t("Temperature Scale (Inferno) · Edges T = 0", "Sıcaklık Skalası (Inferno) · Kenarlar T = 0")}
             </div>
             <div
               className="h-2.5 w-full rounded-full border border-white/15"
@@ -260,6 +264,7 @@ export function M02Chapter2Reconstruct({
   data: LoadedModule02;
   isActive: boolean;
 }) {
+  const { t } = useLang();
   const { bundle, exact3D, pred3D } = data;
   const { nt, ny, nx, t_values } = bundle.grid;
   const [tIdx, setTIdx] = useState(4);
@@ -329,22 +334,29 @@ export function M02Chapter2Reconstruct({
     <div className="flex flex-col">
       <div className="mb-6 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Modül 02 · Bölüm 02
+          {t("Module 02 · Chapter 02", "Modül 02 · Bölüm 02")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          36 Gürültülü Sensörden 2D Alan Rekonstrüksiyonu
+          {t("2D Field Reconstruction from 36 Noisy Sensors", "36 Gürültülü Sensörden 2D Alan Rekonstrüksiyonu")}
         </h1>
         <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-          Sadece 6×6 = 36 adet %5 gürültülü sensör noktasından (mavi noktalar) 2D PINN
-          tüm plakayı <strong className="text-[#34D399]">%{bundle.field_l2_error_pct}</strong>{" "}
-          alan hatasıyla yeniden inşa eder.
+          {t(
+            `From just 6×6 = 36 sensors with 5% noise (cyan dots), the 2D PINN reconstructs the entire spatio-temporal plate with `,
+            `Sadece 6×6 = 36 adet %5 gürültülü sensör noktasından (mavi noktalar) 2D PINN tüm plakayı `
+          )}
+          <strong className="text-[#34D399]">
+            {t(`${bundle.field_l2_error_pct}%`, `%${bundle.field_l2_error_pct}`)}
+          </strong>{" "}
+          {t("relative L₂ error.", "alan hatasıyla yeniden inşa eder.")}
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
           <div className="mb-2 flex justify-between font-mono text-xs text-zinc-400">
-            <span className="text-[#22D3EE]">Gerçek 2D Alan + 36 Sensör</span>
+            <span className="text-[#22D3EE]">
+              {t("Exact 2D Field + 36 Sensors", "Gerçek 2D Alan + 36 Sensör")}
+            </span>
             <span>t = {t_values[tIdx].toFixed(2)}</span>
           </div>
           <canvas
@@ -354,8 +366,12 @@ export function M02Chapter2Reconstruct({
         </div>
         <div>
           <div className="mb-2 flex justify-between font-mono text-xs text-zinc-400">
-            <span className="text-[#FF6B2C]">2D PINN Tahmini</span>
-            <span className="text-[#34D399]">L₂: %{bundle.field_l2_error_pct}</span>
+            <span className="text-[#FF6B2C]">
+              {t("2D PINN Prediction", "2D PINN Tahmini")}
+            </span>
+            <span className="text-[#34D399]">
+              L₂: {t(`${bundle.field_l2_error_pct}%`, `%${bundle.field_l2_error_pct}`)}
+            </span>
           </div>
           <canvas
             ref={predRef}
@@ -365,7 +381,7 @@ export function M02Chapter2Reconstruct({
       </div>
 
       <div className="mt-5 flex items-center gap-4">
-        <span className="font-mono text-xs text-zinc-500">Zaman t:</span>
+        <span className="font-mono text-xs text-zinc-500">{t("Time t:", "Zaman t:")}</span>
         <input
           type="range"
           className="essay-slider flex-1"
@@ -378,6 +394,18 @@ export function M02Chapter2Reconstruct({
           {t_values[tIdx].toFixed(2)} s
         </span>
       </div>
+
+      <DeepDiveToggle>
+        <p>
+          <strong className="text-zinc-200">
+            {t("Exact multi-mode 2D benchmark:", "Çok modlu 2D analitik test problemi:")}
+          </strong>{" "}
+          {t(
+            "We test against T(x,y,t) = sin(πx)sin(πy)e^(−2π²αt) + 0.5 sin(2πx)sin(πy)e^(−5π²αt) with T = 0 on all four edges. The higher-frequency second mode decays 2.5× faster, creating an asymmetric thermal lobe that tests both spatial and temporal derivatives.",
+            "T(x,y,t) = sin(πx)sin(πy)e^(−2π²αt) + 0.5 sin(2πx)sin(πy)e^(−5π²αt) çözümüyle test edilir (tüm kenarlarda T = 0). Yüksek frekanslı ikinci mod 2.5 kat daha hızlı sönümlenerek asimetrik bir ısı dağılımı oluşturur."
+          )}
+        </p>
+      </DeepDiveToggle>
     </div>
   );
 }
@@ -386,6 +414,7 @@ export function M02Chapter2Reconstruct({
  * Chapter 2.3: 2D Inverse α Discovery & 2D Laplacian PyTorch Code
  */
 export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
+  const { t } = useLang();
   const { bundle } = data;
   const { steps, alpha, phase } = bundle.history;
   const maxStep = Math.max(1, steps[steps.length - 1] ?? 1);
@@ -415,17 +444,20 @@ export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
     <div className="flex flex-col">
       <div className="mb-6 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Modül 02 · Bölüm 03
+          {t("Module 02 · Chapter 03", "Modül 02 · Bölüm 03")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          2D Ters Problem: Bilinmeyen α Keşfi
+          {t("2D Inverse Problem: Discovering α", "2D Ters Problem: Bilinmeyen α Keşfi")}
         </h1>
         <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-          Başlangıç tahmini <span className="font-mono text-zinc-200">{bundle.alpha_init}</span>{" "}
-          olan difüzivite, 2D Laplasyen cezası + L-BFGS ile{" "}
-          <strong className="text-[#34D399]">{bundle.wall_sec} saniyede</strong> gerçek değere (
-          <span className="font-mono text-[#22D3EE]">{bundle.alpha_true}</span>) sadece{" "}
-          <strong className="text-[#34D399]">%{bundle.alpha_error_pct}</strong> hatayla kilitlendi.
+          {t(
+            `Starting from α = ${bundle.alpha_init}, the 2D Laplacian penalty + L-BFGS locked onto true α = ${bundle.alpha_true} in ${bundle.wall_sec} s with only `,
+            `Başlangıç tahmini α = ${bundle.alpha_init} olan difüzivite, 2D Laplasyen cezası + L-BFGS ile ${bundle.wall_sec} saniyede gerçek değere (${bundle.alpha_true}) sadece `
+          )}
+          <strong className="text-[#34D399]">
+            {t(`${bundle.alpha_error_pct}% error`, `%${bundle.alpha_error_pct} hata`)}
+          </strong>
+          {t(".", "yla kilitlendi.")}
         </p>
       </div>
 
@@ -486,15 +518,28 @@ export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
           0
         </text>
         <text x={W - pad.right} y={H - 6} textAnchor="end" fill="#71717a" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          {maxStep.toLocaleString()} adım · Sonuç: {bundle.alpha_pred.toFixed(5)}
+          {maxStep.toLocaleString()} {t("steps · Result:", "adım · Sonuç:")} {bundle.alpha_pred.toFixed(5)}
         </text>
       </svg>
 
-      <CodeToggle
-        title="2D Laplasyen AutoDiff PyTorch Kodunu Gör"
-        filename="engine/pinn_lab/modules/m02_heat_2d/model.py"
-        code={LAPLACIAN_2D_CODE}
-      />
+      <div className="flex flex-wrap items-start gap-x-3">
+        <CodeToggle
+          title={t("View 2D Laplacian PyTorch Code", "2D Laplasyen PyTorch Kodunu Gör")}
+          filename="engine/pinn_lab/modules/m02_heat_2d/model.py"
+          code={LAPLACIAN_2D_CODE}
+        />
+        <DeepDiveToggle>
+          <p>
+            <strong className="text-zinc-200">
+              {t("Scaling from 1D to 2D:", "1D'den 2D'ye geçiş:")}
+            </strong>{" "}
+            {t(
+              "Adding a second spatial dimension only adds one input neuron (x, y, t) and one extra second derivative ∂²T̂/∂y² in the PDE residual — no mesh generation required.",
+              "İkinci bir uzay boyutu eklemek ağa sadece tek bir girdi nöronu (x, y, t) ve PDE kalıntısına tek bir ek ikinci türev (∂²T̂/∂y²) ekler — ağ/mesh oluşturmaya gerek kalmaz."
+            )}
+          </p>
+        </DeepDiveToggle>
+      </div>
     </div>
   );
 }

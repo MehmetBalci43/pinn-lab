@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLang } from "../core/i18n";
 import { LoadedExperiment, readFieldSlice } from "../core/types/experiment";
 import { colormapGradientCSS, getColormapLUT } from "../core/utils/colormaps";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 
 interface ChapterErrorAndLossProps {
   experiment: LoadedExperiment;
@@ -20,6 +22,7 @@ const COMP_COLORS: Record<string, string> = {
  * contour (Billah et al. Fig. 5) and the Log10 loss drop at the L-BFGS handoff.
  */
 export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLossProps) {
+  const { t } = useLang();
   const [view, setView] = useState<"heatmap" | "loss">("heatmap");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -130,15 +133,21 @@ export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLos
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-            Bölüm 07
+            {t("Chapter 08", "Bölüm 08")}
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Hata Nerede Birikiyor? Kayıp Nasıl Düşüyor?
+            {t("Where Does Error Live? How Does Loss Drop?", "Hata Nerede Birikiyor? Kayıp Nasıl Düşüyor?")}
           </h1>
           <p className="mt-3 text-base leading-relaxed text-zinc-400">
             {view === "heatmap"
-              ? "Tüm duvar ve zaman boyunca (x, t) mutlak sıcaklık hatası neredeyse sıfırdır; sadece t=0, x=0 köşesindeki ani ısı şokunda hafif bir parlama görülür (Makale Fig. 5)."
-              : "Logaritmik kayıp grafiğinde Adam'ın düzleştiği yerde L-BFGS devreye girip ikinci derece eğrilik bilgisiyle kaybı bir basamak daha aşağı indirir."}
+              ? t(
+                  "Across the entire (x, t) domain, absolute temperature error is near zero — peaking only slightly at the impulsive thermal shock corner (t = 0, x = 0), matching Billah et al. Fig. 5.",
+                  "Tüm duvar ve zaman boyunca (x, t) mutlak sıcaklık hatası neredeyse sıfırdır; sadece t=0, x=0 köşesindeki ani ısı şokunda hafif bir parlama görülür (Makale Fig. 5)."
+                )
+              : t(
+                  "On a log₁₀ scale, right where Adam plateaus, L-BFGS kicks in with second-order curvature and drops the loss by another order of magnitude.",
+                  "Logaritmik kayıp grafiğinde Adam'ın düzleştiği yerde L-BFGS devreye girip ikinci derece eğrilik bilgisiyle kaybı bir basamak daha aşağı indirir."
+                )}
           </p>
         </div>
 
@@ -151,7 +160,7 @@ export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLos
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            2D Hata Haritası
+            {t("2D Error Map", "2D Hata Haritası")}
           </button>
           <button
             onClick={() => setView("loss")}
@@ -161,7 +170,7 @@ export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLos
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            Log₁₀ Kayıp Eğrisi
+            {t("Log₁₀ Loss Curve", "Log₁₀ Kayıp Eğrisi")}
           </button>
         </div>
       </div>
@@ -191,9 +200,14 @@ export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLos
             </div>
           </div>
           <div className="mt-2 flex justify-between pl-14 pr-16 font-mono text-[11px] text-zinc-500">
-            <span>x = 0.0 m (Isı Akısı)</span>
-            <span>Alan L₂ Hatası: %{(finalSnap.l2_relative_error * 100).toFixed(2)}</span>
-            <span>x = 1.0 m (Yalıtımlı)</span>
+            <span>{t("x = 0.0 m (Heat Flux)", "x = 0.0 m (Isı Akısı)")}</span>
+            <span>
+              {t(
+                `Field L₂ Error: ${(finalSnap.l2_relative_error * 100).toFixed(2)}%`,
+                `Alan L₂ Hatası: %${(finalSnap.l2_relative_error * 100).toFixed(2)}`
+              )}
+            </span>
+            <span>{t("x = 1.0 m (Insulated)", "x = 1.0 m (Yalıtımlı)")}</span>
           </div>
         </div>
       ) : (
@@ -255,13 +269,25 @@ export function ChapterErrorAndLoss({ experiment, isActive }: ChapterErrorAndLos
               const s = Math.round(f * maxStep);
               return (
                 <text key={f} x={toX(s)} y={H - 8} textAnchor="middle" fill="#71717a" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-                  {s.toLocaleString()} adım
+                  {s.toLocaleString()} {t("steps", "adım")}
                 </text>
               );
             })}
           </svg>
         </div>
       )}
+
+      <DeepDiveToggle>
+        <p>
+          <strong className="text-zinc-200">
+            {t("Why does error peak at (t = 0, x = 0)?", "Hata neden tam (t = 0, x = 0) köşesinde pik yapar?")}
+          </strong>{" "}
+          {t(
+            "At t = 0⁺, heat flux jumps discontinuously from 0 to 10,000 W/m², producing a √t singularity in T(0, t) with infinite initial ∂T/∂t. Smooth tanh networks slightly round off this sharp corner (max |Δ| ≈ 2.3 °C at that single corner, while domain-wide L₂ error stays 0.72%).",
+            "t = 0⁺ anında ısı akısı 0'dan 10.000 W/m²'ye kesikli olarak sıçrar; bu da T(0, t)'de sonsuz başlangıç türevli bir √t tekilliği yaratır. Pürüzsüz tanh ağları bu keskin köşeyi hafifçe yuvarlatır (tekil pik ~2.3 °C, tüm alan L₂ hatası %0.72)."
+          )}
+        </p>
+      </DeepDiveToggle>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { MathBlock } from "../core/components/MathBlock";
+import { useLang } from "../core/i18n";
 import { getColormapLUT } from "../core/utils/colormaps";
 import { CrankNicolsonHeat1D, HeatSimParams } from "../modules/m01-heat-1d/heatSolver";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 
 interface Chapter1Props {
   isActive: boolean;
@@ -12,10 +14,13 @@ interface Chapter1Props {
  * One glowing 1D thermal wall + live T(x) curve + ONLY 2 minimal sliders (α and q_w).
  */
 export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
+  const { t, lang } = useLang();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const solverRef = useRef<CrankNicolsonHeat1D>(new CrankNicolsonHeat1D(121, 1.0));
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const [alpha, setAlpha] = useState(9.868e-5);
   const [q0, setQ0] = useState(10000);
@@ -185,10 +190,18 @@ export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
       ctx.font = '400 11px "JetBrains Mono", monospace';
       ctx.fillStyle = "#FF6B2C";
       ctx.textAlign = "left";
-      ctx.fillText("x = 0 m · Isı Akısı (q_w)", padL, wallTop + wallH + 20);
+      ctx.fillText(
+        langRef.current === "en" ? "x = 0 m · Heat Flux (q_w)" : "x = 0 m · Isı Akısı (q_w)",
+        padL,
+        wallTop + wallH + 20
+      );
       ctx.fillStyle = "#71717a";
       ctx.textAlign = "right";
-      ctx.fillText("x = 1 m · Yalıtımlı", padL + wallW, wallTop + wallH + 20);
+      ctx.fillText(
+        langRef.current === "en" ? "x = 1 m · Insulated" : "x = 1 m · Yalıtımlı",
+        padL + wallW,
+        wallTop + wallH + 20
+      );
 
       animId = requestAnimationFrame(frame);
     };
@@ -202,13 +215,16 @@ export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
       {/* Chapter Header & Single-Sentence Insight */}
       <div className="mb-8 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Bölüm 01
+          {t("Chapter 01", "Bölüm 01")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          Isı Denklemi Aslında Ne Diyor?
+          {t("What Does the Heat Equation Actually Say?", "Isı Denklemi Aslında Ne Diyor?")}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-zinc-400">
-          Bir noktanın ısınma hızı, komşularından ne kadar farklı olduğuna bağlıdır.
+          {t(
+            "How fast a point heats up depends on how different its temperature is from its neighbors.",
+            "Bir noktanın ısınma hızı, komşularından ne kadar farklı olduğuna bağlıdır."
+          )}
         </p>
         <div className="mt-4 inline-block text-lg text-zinc-100">
           <MathBlock
@@ -225,7 +241,7 @@ export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
         <div>
           <div className="flex items-baseline justify-between text-sm">
             <span className="text-zinc-300">
-              Difüzivite (<MathBlock latex={String.raw`\alpha`} />)
+              {t("Diffusivity", "Difüzivite")} (<MathBlock latex={String.raw`\alpha`} />)
             </span>
             <span className="font-mono text-xs tabular-nums text-zinc-400">
               {(alpha * 1e5).toFixed(2)} × 10⁻⁵ m²/s
@@ -245,10 +261,10 @@ export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
         <div>
           <div className="flex items-baseline justify-between text-sm">
             <span className="text-zinc-300">
-              Isı Akısı (<MathBlock latex={String.raw`q_w`} />)
+              {t("Heat Flux", "Isı Akısı")} (<MathBlock latex={String.raw`q_w`} />)
             </span>
             <span className="font-mono text-xs tabular-nums text-[#FF6B2C]">
-              {q0.toLocaleString("tr-TR")} W/m²
+              {q0.toLocaleString("en-US")} W/m²
             </span>
           </div>
           <input
@@ -262,6 +278,27 @@ export function Chapter1HeatLaw({ isActive }: Chapter1Props) {
           />
         </div>
       </div>
+
+      <DeepDiveToggle>
+        <p>
+          <strong className="text-zinc-200">
+            {t("Dual Neumann Boundary Conditions:", "Dual Neumann Sınır Koşulları:")}
+          </strong>{" "}
+          {t(
+            "We model a 1 m aluminum wall (k = 237 W/m·K, α = 9.868×10⁻⁵ m²/s) starting at 0 °C. Heat enters at x = 0 with flux q_w (−k ∂T/∂x = q_w), while x = L is thermally insulated (∂T/∂x = 0).",
+            "Başlangıçta 0 °C olan 1 metrelik alüminyum duvar (k = 237 W/m·K, α = 9.868×10⁻⁵ m²/s) modellenir. Sol sınırdan (x = 0) q_w ısı akısı girer (−k ∂T/∂x = q_w), sağ sınır (x = L) ise yalıtımlıdır (∂T/∂x = 0)."
+          )}
+        </p>
+        <p>
+          <strong className="text-zinc-200">
+            {t("Live solver vs. exact solution:", "Canlı çözücü ve analitik çözüm:")}
+          </strong>{" "}
+          {t(
+            "This 60 FPS canvas runs an implicit 1D Crank-Nicolson finite-difference solver in TypeScript. For PINN ground truth, our Python engine evaluates the exact Green's function series with closed-form Bernoulli acceleration to remove O(1/N) truncation error at x = 0.",
+            "Bu 60 FPS tuval TypeScript'te yazılmış örtük 1D Crank-Nicolson çözücüsüyle çalışır. PINN referans verisinde ise Python motorumuz Green fonksiyonu serisindeki O(1/N) kesme hatasını kapalı-form Bernoulli toplamıyla giderir."
+          )}
+        </p>
+      </DeepDiveToggle>
     </div>
   );
 }

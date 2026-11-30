@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Cpu } from "lucide-react";
 import { MathBlock } from "../core/components/MathBlock";
+import { useLang } from "../core/i18n";
 import { evaluateLiveMLP, LiveMLPBundle } from "../core/utils/liveMLP";
 import { CodeToggle } from "./CodeToggle";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 
 interface ChapterAutodiffLossProps {
   liveMLP: LiveMLPBundle;
@@ -28,6 +30,7 @@ total_loss.backward()`;
  * at ANY continuous (x, t) coordinate with zero precomputed grid interpolation.
  */
 export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
+  const { t } = useLang();
   const [probeMode, setProbeMode] = useState<"early" | "converged">("early");
   const [xPhys, setXPhys] = useState<number>(0.08);
   const [tPhys, setTPhys] = useState<number>(2100);
@@ -72,20 +75,21 @@ export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
         <div className="max-w-2xl">
           <div className="flex items-center gap-2.5">
             <span className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-              Bölüm 04
+              {t("Chapter 05", "Bölüm 05")}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#34D399] ring-1 ring-[#34D399]/30">
               <Cpu className="h-3 w-3" />
-              Canlı Tarayıcı MLP · Tam Analitik Türev
+              {t("Live In-Browser MLP · Exact Analytical AD", "Canlı Tarayıcı MLP · Tam Analitik Türev")}
             </span>
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            Canlı Fizik Dedektörü: Gerçek Sinir Ağı & AutoDiff
+            {t("Live Physics Residual Probe", "Canlı Fizik Dedektörü: Gerçek Sinir Ağı & AutoDiff")}
           </h1>
           <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-            Bu ekranda önceden kaydedilmiş ızgara yok: eğitilmiş PyTorch ağırlıkları
-            doğrudan tarayıcında çalışıyor. <MathBlock latex="(x, t)" /> kaydırıcılarını
-            oynattığında tam analitik <MathBlock latex="\tanh" /> türevleri anlık hesaplanır.
+            {t(
+              "No precomputed grid here: trained PyTorch weights execute directly in your browser. Drag (x, t) to evaluate exact analytical tanh derivatives in real time.",
+              "Bu ekranda önceden kaydedilmiş ızgara yok: eğitilmiş PyTorch ağırlıkları doğrudan tarayıcında çalışıyor. (x, t) kaydırıcılarını oynattığında tam analitik tanh türevleri anlık hesaplanır."
+            )}
           </p>
         </div>
 
@@ -98,7 +102,7 @@ export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Eğitim Başı (Adım {liveMLP.early.step})
+            {t(`Early (Step ${liveMLP.early.step})`, `Eğitim Başı (Adım ${liveMLP.early.step})`)}
           </button>
           <button
             onClick={() => setProbeMode("converged")}
@@ -108,7 +112,7 @@ export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Eğitim Sonu (Adım {liveMLP.converged.step})
+            {t(`Converged (Step ${liveMLP.converged.step})`, `Eğitim Sonu (Adım ${liveMLP.converged.step})`)}
           </button>
         </div>
       </div>
@@ -184,29 +188,33 @@ export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
       <div className="mt-6 grid grid-cols-1 gap-4 border-t border-white/[0.08] pt-5 sm:grid-cols-3">
         <div>
           <div className="font-mono text-[11px] text-zinc-500">
-            Sol Taraf · <MathBlock latex={String.raw`\partial \hat{T} / \partial t`} />
+            {t("Left Side", "Sol Taraf")} · <MathBlock latex={String.raw`\partial \hat{T} / \partial t`} />
           </div>
           <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#22D3EE]">
             {(live.lhs * 1000).toFixed(3)}{" "}
             <span className="text-xs font-normal text-zinc-500">m°C/s</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500">Analitik zaman türevi</div>
+          <div className="mt-0.5 text-[11px] text-zinc-500">
+            {t("Analytical time derivative", "Analitik zaman türevi")}
+          </div>
         </div>
 
         <div>
           <div className="font-mono text-[11px] text-zinc-500">
-            Sağ Taraf · <MathBlock latex={String.raw`\alpha\,\partial^2 \hat{T} / \partial x^2`} />
+            {t("Right Side", "Sağ Taraf")} · <MathBlock latex={String.raw`\alpha\,\partial^2 \hat{T} / \partial x^2`} />
           </div>
           <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#FF6B2C]">
             {(live.rhs * 1000).toFixed(3)}{" "}
             <span className="text-xs font-normal text-zinc-500">m°C/s</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500">Analitik 2. uzay türevi × α</div>
+          <div className="mt-0.5 text-[11px] text-zinc-500">
+            {t("Analytical 2nd spatial deriv × α", "Analitik 2. uzay türevi × α")}
+          </div>
         </div>
 
         <div>
           <div className="font-mono text-[11px] text-zinc-500">
-            Fizik Cezası · <MathBlock latex={String.raw`|f_{\text{PDE}}|` } />
+            {t("Physics Penalty", "Fizik Cezası")} · <MathBlock latex={String.raw`|f_{\text{PDE}}|` } />
           </div>
           <div
             className={`mt-1 font-mono text-xl font-bold tabular-nums ${
@@ -226,17 +234,30 @@ export function ChapterAutodiffLoss({ liveMLP }: ChapterAutodiffLossProps) {
           </div>
           <div className="mt-1 text-[11px] text-zinc-500">
             {isBalanced
-              ? "Fizik sağlandı → gradyan durulur"
-              : "Uyumsuzluk var → ∂L/∂θ, ∂L/∂α geri akar"}
+              ? t("Physics satisfied → gradients settle", "Fizik sağlandı → gradyan durulur")
+              : t("Mismatch → ∂L/∂θ, ∂L/∂α flow back", "Uyumsuzluk var → ∂L/∂θ, ∂L/∂α geri akar")}
           </div>
         </div>
       </div>
 
-      <CodeToggle
-        title="PyTorch AutoDiff & Geri Yayılım Kodunu Gör"
-        filename="engine/pinn_lab/modules/m01_heat_1d/model.py"
-        code={AUTODIFF_CODE}
-      />
+      <div className="flex flex-wrap items-start gap-x-3">
+        <CodeToggle
+          title={t("View PyTorch AutoDiff Code", "PyTorch AutoDiff Kodunu Gör")}
+          filename="engine/pinn_lab/modules/m01_heat_1d/model.py"
+          code={AUTODIFF_CODE}
+        />
+        <DeepDiveToggle>
+          <p>
+            <strong className="text-zinc-200">
+              {t("Forward-mode Jet differentiation in TypeScript:", "Tarayıcıda ileri-mod Jet türevleme:")}
+            </strong>{" "}
+            {t(
+              "Rather than approximating derivatives with finite differences, liveMLP.ts propagates (y, y', y'') analytically through every tanh layer using y' = (1−y²)z' and y'' = (1−y²)(z'' − 2y(z')²). That runs in <0.05 ms for any continuous (x, t).",
+              "Sonlu fark yaklaşımı yerine liveMLP.ts her tanh katmanından (y, y', y'') üçlüsünü analitik olarak geçirir: y' = (1−y²)z' ve y'' = (1−y²)(z'' − 2y(z')²). Herhangi bir sürekli (x, t) noktası için 0.05 ms'nin altında çalışır."
+            )}
+          </p>
+        </DeepDiveToggle>
+      </div>
     </div>
   );
 }

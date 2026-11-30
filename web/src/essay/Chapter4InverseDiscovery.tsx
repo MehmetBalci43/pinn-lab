@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { MathBlock } from "../core/components/MathBlock";
+import { useLang } from "../core/i18n";
 import { LoadedExperiment } from "../core/types/experiment";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 import { PlayScrubber } from "./PlayScrubber";
 
 interface Chapter4Props {
@@ -20,6 +22,7 @@ function fmtVal(val: number): string {
  * Clean, frameless side-by-side α and q_w convergence curves + green L-BFGS transition + ONE PlayScrubber.
  */
 export function Chapter4InverseDiscovery({ experiment, isActive }: Chapter4Props) {
+  const { t } = useLang();
   const { bundle } = experiment;
   const snapshots = bundle.binary.snapshots;
   const steps = bundle.history.steps;
@@ -65,16 +68,23 @@ export function Chapter4InverseDiscovery({ experiment, isActive }: Chapter4Props
     <div className="flex flex-col">
       <div className="mb-8 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Bölüm 06
+          {t("Chapter 07", "Bölüm 07")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          Görünmeyeni Keşfetmek: Ters Problem & L-BFGS
+          {t("Discovering the Unknown: Inverse Problem & L-BFGS", "Görünmeyeni Keşfetmek: Ters Problem & L-BFGS")}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-zinc-400">
-          Ağ sıcaklığı öğrenirken, bilinmeyen <MathBlock latex="\alpha" /> ve{" "}
-          <MathBlock latex="q_w" /> değerlerini de aynı anda keşfeder. Adam'dan
-          L-BFGS'e geçildiği an (<span className="text-[#34D399]">yeşil çizgi</span>)
-          hedefe nasıl kilitlendiğine bak.
+          {t(
+            "While learning the temperature field, the network simultaneously discovers unknown",
+            "Ağ sıcaklığı öğrenirken, bilinmeyen"
+          )}{" "}
+          <MathBlock latex="\alpha" /> {t("and", "ve")} <MathBlock latex="q_w" />{" "}
+          {t(
+            "values. Watch how switching from Adam to L-BFGS",
+            "değerlerini de aynı anda keşfeder. Adam'dan L-BFGS'e geçildiği an"
+          )}{" "}
+          (<span className="text-[#34D399]">{t("green line", "yeşil çizgi")}</span>){" "}
+          {t("locks straight onto the true target.", "hedefe nasıl kilitlendiğine bak.")}
         </p>
       </div>
 
@@ -123,7 +133,9 @@ export function Chapter4InverseDiscovery({ experiment, isActive }: Chapter4Props
             <div key={p.name}>
               <div className="mb-2 flex items-baseline justify-between">
                 <div className="text-sm font-medium text-zinc-200">
-                  {p.name === "alpha" ? "Termal Difüzivite" : "Sol Duvar Isı Akısı"}{" "}
+                  {p.name === "alpha"
+                    ? t("Thermal Diffusivity", "Termal Difüzivite")
+                    : t("Left Wall Heat Flux", "Sol Duvar Isı Akısı")}{" "}
                   <span className="font-mono text-xs text-zinc-500">({p.unit})</span>
                 </div>
                 <div className="flex items-baseline gap-2 font-mono text-xs tabular-nums">
@@ -137,7 +149,7 @@ export function Chapter4InverseDiscovery({ experiment, isActive }: Chapter4Props
                           : "text-zinc-500"
                     }
                   >
-                    %{curErr.toFixed(2)} hata
+                    {t(`${curErr.toFixed(2)}% err`, `%${curErr.toFixed(2)} hata`)}
                   </span>
                 </div>
               </div>
@@ -270,6 +282,18 @@ export function Chapter4InverseDiscovery({ experiment, isActive }: Chapter4Props
           setIdx(0);
         }}
       />
+
+      <DeepDiveToggle>
+        <p>
+          <strong className="text-zinc-200">
+            {t("Why Adam → L-BFGS?", "Neden Adam → L-BFGS?")}
+          </strong>{" "}
+          {t(
+            "Adam is great for exploring the non-convex loss basin early on, but slows down in narrow valleys (typical of PDE residuals). L-BFGS approximates the inverse Hessian (second-order curvature) in float64 with strong-Wolfe line search, snapping α and q_w straight onto their true values within a few hundred steps.",
+            "Adam eğitimin başında kayıp vadisini bulmakta çok iyidir ancak PDE kalıntılarının dar vadilerinde yavaşlar. L-BFGS, float64 hassasiyetinde ters Hessian (ikinci derece eğrilik) yaklaşımı ve strong-Wolfe satır aramasıyla α ve q_w'yi birkaç yüz adımda hedefe kilitler."
+          )}
+        </p>
+      </DeepDiveToggle>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { MathBlock } from "../core/components/MathBlock";
+import { useLang } from "../core/i18n";
 import { CodeToggle } from "./CodeToggle";
+import { DeepDiveToggle } from "./DeepDiveToggle";
 
 interface ChapterMLPProps {
   isActive: boolean;
@@ -28,9 +30,12 @@ const MLP_CODE = `class MLP(nn.Module):
  * tanh hidden layers to T̂(x, t), with an interactive toggle comparing Tanh vs ReLU 2nd derivative.
  */
 export function ChapterMLP({ isActive }: ChapterMLPProps) {
+  const { t, lang } = useLang();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const [activation, setActivation] = useState<"tanh" | "relu">("tanh");
   const actRef = useRef(activation);
@@ -193,13 +198,10 @@ export function ChapterMLP({ isActive }: ChapterMLPProps) {
       ctx.textBaseline = "alphabetic";
       ctx.font = '500 10.5px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
-      const captions = [
-        "Girdi [0,1]",
-        "Gizli 1 (20)",
-        "Gizli 2 (20)",
-        "Gizli 3-4 (20)",
-        "Çıktı T̂(x,t)",
-      ];
+      const captions =
+        langRef.current === "en"
+          ? ["Input [0,1]", "Hidden 1 (20)", "Hidden 2 (20)", "Hidden 3-4 (20)", "Output T̂(x,t)"]
+          : ["Girdi [0,1]", "Gizli 1 (20)", "Gizli 2 (20)", "Gizli 3-4 (20)", "Çıktı T̂(x,t)"];
       coords.forEach((layer, li) => {
         ctx.fillStyle = li === 0 ? "#22D3EE" : li === layers.length - 1 ? "#FF6B2C" : "#71717a";
         ctx.fillText(captions[li], layer[0].x, h - 10);
@@ -216,15 +218,21 @@ export function ChapterMLP({ isActive }: ChapterMLPProps) {
     <div className="flex flex-col">
       <div className="mb-6 max-w-2xl">
         <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          Bölüm 03
+          {t("Chapter 03", "Bölüm 03")}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          Sinir Ağı Mimarisi & İleri Geçiş
+          {t("Neural Network Architecture & Forward Pass", "Sinir Ağı Mimarisi & İleri Geçiş")}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-zinc-400">
-          Ağ, normalize edilmiş konum ve zamanı (<MathBlock latex="\hat{x}, \hat{t} \in [0,1]" />)
-          alır, 4 gizli katmandan geçirip o noktadaki sıcaklığı (<MathBlock latex="\hat{T}" />)
-          üretir. Her nöron pürüzsüz <MathBlock latex="\tanh" /> aktivasyonu kullanır.
+          {t("The network maps normalized space-time coordinates", "Ağ, normalize edilmiş konum ve zamanı")} (
+          <MathBlock latex="\hat{x}, \hat{t} \in [0,1]" />)
+          {t(
+            " through 4 hidden layers to predict temperature",
+            " alır, 4 gizli katmandan geçirip o noktadaki sıcaklığı"
+          )}{" "}
+          (<MathBlock latex="\hat{T}" />).{" "}
+          {t("Every neuron uses smooth", "Her nöron pürüzsüz")}{" "}
+          <MathBlock latex="\tanh" /> {t("activations.", "aktivasyonu kullanır.")}
         </p>
       </div>
 
@@ -242,7 +250,7 @@ export function ChapterMLP({ isActive }: ChapterMLPProps) {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            σ = tanh (Kullanılan)
+            {t("σ = tanh (Used)", "σ = tanh (Kullanılan)")}
           </button>
           <button
             onClick={() => setActivation("relu")}
@@ -252,32 +260,54 @@ export function ChapterMLP({ isActive }: ChapterMLPProps) {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            σ = ReLU (Neden olmaz?)
+            {t("σ = ReLU (Why not?)", "σ = ReLU (Neden olmaz?)")}
           </button>
         </div>
 
         <p className="max-w-lg text-xs leading-relaxed text-zinc-400">
           {activation === "tanh" ? (
             <>
-              <strong className="text-zinc-200">Tanh sonsuz kez türevlenebilir:</strong>{" "}
-              Isı denklemindeki <MathBlock latex="\partial^2 \hat{T} / \partial x^2" />{" "}
-              ikinci türevi her noktada pürüzsüz ve sıfırdan farklı kalır.
+              <strong className="text-zinc-200">
+                {t("Tanh is infinitely differentiable:", "Tanh sonsuz kez türevlenebilir:")}
+              </strong>{" "}
+              {t("The heat equation's second derivative", "Isı denklemindeki")}{" "}
+              <MathBlock latex="\partial^2 \hat{T} / \partial x^2" />{" "}
+              {t("stays smooth and non-zero everywhere.", "ikinci türevi her noktada pürüzsüz ve sıfırdan farklı kalır.")}
             </>
           ) : (
             <>
-              <strong className="text-rose-400">ReLU parçalı doğrusaldır:</strong>{" "}
-              İkinci türevi <MathBlock latex="\text{ReLU}''(z) = 0" /> olduğu için ısı
-              denklemi kalıntısı tamamen körleşir ve ağ fiziği öğrenemez.
+              <strong className="text-rose-400">
+                {t("ReLU is piecewise linear:", "ReLU parçalı doğrusaldır:")}
+              </strong>{" "}
+              {t("Its second derivative", "İkinci türevi")}{" "}
+              <MathBlock latex="\text{ReLU}''(z) = 0" />{" "}
+              {t(
+                "vanishes identically, blinding the heat equation residual.",
+                "olduğu için ısı denklemi kalıntısı tamamen körleşir ve ağ fiziği öğrenemez."
+              )}
             </>
           )}
         </p>
       </div>
 
-      <CodeToggle
-        title="PyTorch MLP Kodunu Gör"
-        filename="engine/pinn_lab/core/network.py"
-        code={MLP_CODE}
-      />
+      <div className="flex flex-wrap items-start gap-x-3">
+        <CodeToggle
+          title={t("View PyTorch MLP Code", "PyTorch MLP Kodunu Gör")}
+          filename="engine/pinn_lab/core/network.py"
+          code={MLP_CODE}
+        />
+        <DeepDiveToggle>
+          <p>
+            <strong className="text-zinc-200">
+              {t("Weight initialization & scaling:", "Ağırlık başlangıcı ve ölçekleme:")}
+            </strong>{" "}
+            {t(
+              "Weights use Glorot/Xavier normal initialization so tanh neurons start in their linear, unsaturated regime. Feeding raw time t ∈ [0, 3600] immediately saturates tanh(z) ≈ ±1 where gradients vanish; scaling inputs to [0, 1] prevents saturation.",
+              "Ağırlıklar Xavier normal dağılımıyla başlatılır ki tanh nöronları doyuma ulaşmadan doğrusal bölgede başlasın. Ham t ∈ [0, 3600] girdisi tanh(z) ≈ ±1'de anında doyuma girip gradyanı öldürür; [0, 1] ölçeklemesi bunu önler."
+            )}
+          </p>
+        </DeepDiveToggle>
+      </div>
     </div>
   );
 }
