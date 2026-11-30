@@ -2,7 +2,7 @@
 
 > **Live Demo:** [https://pinn-lab-studio.netlify.app](https://pinn-lab-studio.netlify.app)
 
-Modular **Physics-Informed Neural Network (PINN)** research engine & interactive visual essay studio — built to turn academic PDE papers into reproducible inverse-problem benchmarks and 3Blue1Brown / Distill-style interactive web explanations (with **English / Turkish** language toggle, collapsible PyTorch code, and mathematical deep-dives).
+Interactive visual essay & modular PyTorch reproduction lab for **Physics-Informed Neural Networks (PINNs)** — starting with 1D Inverse Heat Transfer (*Billah et al., 2023*) and 2D Unsteady Heat Diffusion, with **English / Turkish** toggle, collapsible PyTorch code, and mathematical deep-dives.
 
 ---
 
