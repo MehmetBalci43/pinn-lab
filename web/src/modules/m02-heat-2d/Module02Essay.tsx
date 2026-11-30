@@ -415,8 +415,9 @@ export function M02Chapter2Reconstruct({
  */
 export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
   const { t } = useLang();
+  const [chartView, setChartView] = useState<"alpha" | "loss">("alpha");
   const { bundle } = data;
-  const { steps, alpha, phase } = bundle.history;
+  const { steps, alpha, loss, phase } = bundle.history;
   const maxStep = Math.max(1, steps[steps.length - 1] ?? 1);
   const lbfgsIdx = phase.findIndex((p) => p === "lbfgs");
   const lbfgsStep = lbfgsIdx >= 0 ? steps[lbfgsIdx] : null;
@@ -429,58 +430,137 @@ export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
     return { yMin: lo - pad, yMax: hi + pad };
   }, [alpha, bundle.alpha_true]);
 
+  const { minLog, maxLog } = useMemo(() => {
+    const logs = loss.filter((v) => v > 0).map((v) => Math.log10(v));
+    return {
+      minLog: Math.floor(Math.min(...logs, -3)),
+      maxLog: Math.ceil(Math.max(...logs, 0)),
+    };
+  }, [loss]);
+
   const W = 760;
-  const H = 225;
-  const pad = { top: 18, right: 20, bottom: 30, left: 56 };
+  const H = 235;
+  const pad = { top: 20, right: 20, bottom: 32, left: 56 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
   const toX = (s: number) => pad.left + (s / maxStep) * plotW;
   const toY = (v: number) => pad.top + plotH * (1 - (v - yMin) / Math.max(1e-6, yMax - yMin));
-  const pathD = alpha
+  const toLogY = (v: number) => {
+    const lv = Math.min(maxLog, Math.max(minLog, Math.log10(Math.max(1e-12, v))));
+    return pad.top + plotH * (1 - (lv - minLog) / Math.max(1e-6, maxLog - minLog));
+  };
+
+  const alphaPath = alpha
     .map((v, i) => `${i === 0 ? "M" : "L"}${toX(steps[i]).toFixed(1)},${toY(v).toFixed(1)}`)
+    .join(" ");
+  const lossPath = loss
+    .map((v, i) => `${i === 0 ? "M" : "L"}${toX(steps[i]).toFixed(1)},${toLogY(v).toFixed(1)}`)
     .join(" ");
 
   return (
     <div className="flex flex-col">
-      <div className="mb-6 max-w-2xl">
-        <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
-          {t("Module 02 · Chapter 03", "Modül 02 · Bölüm 03")}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <div className="font-mono text-xs tracking-[0.16em] text-[#FF6B2C] uppercase">
+            {t("Module 02 · Chapter 03", "Modül 02 · Bölüm 03")}
+          </div>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+            {t("2D Inverse Discovery & Loss Convergence", "2D Ters Problem: α Keşfi & Kayıp Düşüşü")}
+          </h1>
+          <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
+            {chartView === "alpha" ? (
+              <>
+                {t(
+                  `Starting from α = ${bundle.alpha_init}, the 2D Laplacian penalty + L-BFGS locked onto true α = ${bundle.alpha_true} in ${bundle.wall_sec} s with only `,
+                  `Başlangıç tahmini α = ${bundle.alpha_init} olan difüzivite, 2D Laplasyen cezası + L-BFGS ile ${bundle.wall_sec} saniyede gerçek değere (${bundle.alpha_true}) sadece `
+                )}
+                <strong className="text-[#34D399]">
+                  {t(`${bundle.alpha_error_pct}% error`, `%${bundle.alpha_error_pct} hata`)}
+                </strong>
+                {t(".", "yla kilitlendi.")}
+              </>
+            ) : (
+              t(
+                "Total composite loss (data + 2D Laplacian PDE + boundary) drops cleanly across Adam warmup and sharpens further after switching to L-BFGS.",
+                "Toplam bileşik kayıp (veri + 2D Laplasyen PDE + sınır) Adam ısınmasında hızla düşer ve L-BFGS'e geçildiğinde bir basamak daha keskinleşir."
+              )
+            )}
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          {t("2D Inverse Problem: Discovering α", "2D Ters Problem: Bilinmeyen α Keşfi")}
-        </h1>
-        <p className="mt-2.5 text-base leading-relaxed text-zinc-400">
-          {t(
-            `Starting from α = ${bundle.alpha_init}, the 2D Laplacian penalty + L-BFGS locked onto true α = ${bundle.alpha_true} in ${bundle.wall_sec} s with only `,
-            `Başlangıç tahmini α = ${bundle.alpha_init} olan difüzivite, 2D Laplasyen cezası + L-BFGS ile ${bundle.wall_sec} saniyede gerçek değere (${bundle.alpha_true}) sadece `
-          )}
-          <strong className="text-[#34D399]">
-            {t(`${bundle.alpha_error_pct}% error`, `%${bundle.alpha_error_pct} hata`)}
-          </strong>
-          {t(".", "yla kilitlendi.")}
-        </p>
+
+        <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 font-mono text-xs">
+          <button
+            onClick={() => setChartView("alpha")}
+            className={`rounded-full px-3.5 py-1.5 transition ${
+              chartView === "alpha"
+                ? "bg-[#FF6B2C] font-semibold text-[#09090b]"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            {t("α Convergence", "α Yakınsaması")}
+          </button>
+          <button
+            onClick={() => setChartView("loss")}
+            className={`rounded-full px-3.5 py-1.5 transition ${
+              chartView === "loss"
+                ? "bg-[#FF6B2C] font-semibold text-[#09090b]"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            {t("Log₁₀ Loss", "Log₁₀ Kayıp")}
+          </button>
+        </div>
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible">
-        <line
-          x1={pad.left}
-          x2={W - pad.right}
-          y1={toY(bundle.alpha_true)}
-          y2={toY(bundle.alpha_true)}
-          stroke="#22D3EE"
-          strokeWidth="1.6"
-          strokeDasharray="6 4"
-        />
-        <text
-          x={pad.left - 8}
-          y={toY(bundle.alpha_true) + 3.5}
-          textAnchor="end"
-          fill="#22D3EE"
-          fontSize="10.5"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          {bundle.alpha_true.toFixed(3)}
-        </text>
+        {chartView === "alpha" ? (
+          <>
+            <line
+              x1={pad.left}
+              x2={W - pad.right}
+              y1={toY(bundle.alpha_true)}
+              y2={toY(bundle.alpha_true)}
+              stroke="#22D3EE"
+              strokeWidth="1.6"
+              strokeDasharray="6 4"
+            />
+            <text
+              x={pad.left - 8}
+              y={toY(bundle.alpha_true) + 3.5}
+              textAnchor="end"
+              fill="#22D3EE"
+              fontSize="10.5"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {bundle.alpha_true.toFixed(3)}
+            </text>
+          </>
+        ) : (
+          Array.from({ length: maxLog - minLog + 1 }, (_, i) => minLog + i).map((e) => {
+            const y = toLogY(Math.pow(10, e));
+            return (
+              <g key={e}>
+                <line
+                  x1={pad.left}
+                  x2={W - pad.right}
+                  y1={y}
+                  y2={y}
+                  stroke="rgba(255,255,255,0.06)"
+                />
+                <text
+                  x={pad.left - 8}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  fill="#71717a"
+                  fontSize="10.5"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  10^{e}
+                </text>
+              </g>
+            );
+          })
+        )}
 
         {lbfgsStep !== null && (
           <g>
@@ -512,13 +592,21 @@ export function M02Chapter3Discovery({ data }: { data: LoadedModule02 }) {
           y2={pad.top + plotH}
           stroke="rgba(255,255,255,0.12)"
         />
-        <path d={pathD} fill="none" stroke="#FF6B2C" strokeWidth="2.8" strokeLinecap="round" />
+        <path
+          d={chartView === "alpha" ? alphaPath : lossPath}
+          fill="none"
+          stroke={chartView === "alpha" ? "#FF6B2C" : "#f4f4f5"}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
 
         <text x={pad.left} y={H - 6} fill="#71717a" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
           0
         </text>
         <text x={W - pad.right} y={H - 6} textAnchor="end" fill="#71717a" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          {maxStep.toLocaleString()} {t("steps · Result:", "adım · Sonuç:")} {bundle.alpha_pred.toFixed(5)}
+          {chartView === "alpha"
+            ? `${maxStep.toLocaleString()} ${t("steps · Result:", "adım · Sonuç:")} ${bundle.alpha_pred.toFixed(5)}`
+            : `${maxStep.toLocaleString()} ${t("steps · Final Loss:", "adım · Son Kayıp:")} ${loss[loss.length - 1]?.toExponential(2)}`}
         </text>
       </svg>
 
