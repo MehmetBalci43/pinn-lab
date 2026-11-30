@@ -17,3 +17,8 @@ Thumbs.db
 
 # Copyrighted reference papers (keep local)
 *.pdf
+
+# Build / deploy artifacts
+*.tsbuildinfo
+web/.netlify/
+deploy-*.zip
