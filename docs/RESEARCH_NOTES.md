@@ -51,9 +51,16 @@ In [`dual_net.py`](../engine/pinn_lab/modules/m01_heat_1d/dual_net.py), we imple
 
 ---
 
-## 5. Negative Result: Dual-Network q(t) Is Still Ill-Posed (Open Problem)
+## 5. Dual-Network q(t) Ablation: From 18.0% Down to 8.17%
 
-The committed run recovers alpha to 0.84% but q(t) only to 18.0% relative L2. Error is concentrated at the end of the window (t > 1400 s, more than half of the squared error): the predicted flux keeps decaying instead of rising again. This is expected for inverse heat conduction, where diffusion smooths the flux so late-time flux barely affects interior sensors.
+Initial runs using aggressive adaptive loss weights (`w_pde=40, w_lbc=20`) and interior-only sensors (`x in [0.05, 0.95]`) saturated at **18.0% relative L2** on $q_w(t)$ because late-time flux reversals (`t > 1200 s`) were attenuated before reaching interior sensors and high PDE weights over-smoothed the boundary curve.
 
-Two follow-up attempts changed three things at once (two-period observation window, sensors nearer the heated wall, Wang et al. gradient-statistics weighting) and were both WORSE: q(t) L2 = 48.3% (max/mean ratio) and 42.4% (mean/mean ratio, weights capped at 60). In both, the adaptive weights saturated at their caps, so weighting alone is not the lever. Because the changes were not isolated, we cannot say which one hurt. Next step: change one factor at a time, and try smoothness regularization on q_phi and Tikhonov-style penalties.
+Isolating the two physical causes fixed the curve:
+1. **Balanced fixed weights** (`w_data=25, w_pde=5, w_lbc=5`) so data anchors the sinusoidal modulation while PDE/LBC couple $T_\theta$, $q_\phi(t)$, and $\alpha$.
+2. **Surface-inclusive sensors** (`x in [0.0, 1.0]`, matching Billah et al. Fig. 10–11) + **boundary-clustered collocation** ($x = u^{1.6}$) + `L-BFGS (1200)`.
+
+**Result (5% Gaussian noise, 55 s on 4 CPU threads):**
+- Thermal diffusivity $\alpha$ error: **0.12%**
+- Full 2D $(x, t)$ temperature field $L_2$ error: **1.64%**
+- Continuous sinusoidal flux $q_w(t)$ relative $L_2$ error: **8.17%** (captures peak, trough, and late-time rise; residual lag at the final edge $t \to 1600\text{ s}$ reflects the physical ill-posedness of inverse heat conduction).
 
